@@ -1,0 +1,5 @@
+.share/
+.share-console.log
+__pycache__/
+.DS_Store
+__MACOSX/
