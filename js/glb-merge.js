@@ -131,7 +131,11 @@
         }
         var label = a.name + (src.json.animations.length > 1 ? ' · ' + clip.name : '');
         json.animations.push({ name: label, channels: outChannels, samplers: samplers });
-        added.push({ name: a.name, clip: clip.name, coverage: coverage, index: json.animations.length - 1 });
+        added.push({
+          name: a.name, clip: clip.name, coverage: coverage, index: json.animations.length - 1,
+          // Какой анимации каталога этот клип — по нему ищется дорожка эффекта.
+          animation_id: a.entry ? a.entry.id : null,
+        });
       });
     });
 

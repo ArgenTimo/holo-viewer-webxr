@@ -267,3 +267,66 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .ar-help__title { margin: 0; font-size: 20px; }
 .ar-help p { color: var(--text); opacity: 0.85; max-width: 380px; font-size: 14px; }
 .ar-help__actions { display: flex; flex-direction: column; gap: 8px; width: min(100%, 340px); }
+
+/* --- Голо-эффекты ----------------------------------------------------------- */
+.fx-section .btn { width: 100%; }
+.fx-look { margin: 0 0 8px; font-weight: 600; }
+.fx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.fx-chip { font: 12px var(--mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.fx-chip[data-on="true"] { border-color: var(--holo); color: var(--holo); }
+.fx-note { font-size: 12px; margin: 8px 0 0; }
+
+/* Иконки эффектов поверх камеры: справа, столбиком, крупные — под палец. */
+.xr-fx-bar {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 10px; z-index: 3;
+}
+.xr-fx {
+  width: 48px; height: 48px; border-radius: 50%; padding: 11px;
+  border: 1px solid rgba(255,255,255,0.25); background: rgba(10,14,22,0.55); color: rgba(255,255,255,0.6);
+  backdrop-filter: blur(6px); cursor: pointer;
+}
+.xr-fx svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.xr-fx[aria-pressed="true"] { color: var(--holo); border-color: var(--holo); box-shadow: 0 0 14px rgba(99,230,255,0.45); }
+.xr-note { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba(10,14,22,0.7); font-size: 13px; }
+
+/* Редактор голо-эффектов (вне AR) */
+body.fx-editor-open { overflow: hidden; }
+/* Движок SceneView не рисует, пока редактор открыт: канвас вне экрана — его цикл на паузе. */
+body.fx-editor-open .viewer-page { transform: translateX(-300vw); visibility: hidden; }
+.fx-editor { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: minmax(0, 1fr); background: var(--bg); }
+.fx-editor__stage { position: relative; min-height: 0; overflow: hidden; }
+.fx-editor__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.fx-editor__stagebar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fx-editor__stagebar .btn { background: rgba(11, 15, 22, 0.7); backdrop-filter: blur(6px); }
+.fx-editor__stagebar .btn[aria-pressed="true"] { border-color: var(--holo); color: var(--holo); }
+.fx-editor__panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+.fx-editor__head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.fx-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.fx-tab { flex: none; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.fx-tab[aria-selected="true"] { color: var(--text); border-color: var(--holo); }
+.fx-editor__body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.fx-editor__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.fx-presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.fx-preset { font: inherit; color: var(--text); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.fx-preset[aria-pressed="true"] { border-color: var(--holo); box-shadow: 0 0 0 1px var(--holo) inset; }
+.fx-preset__emoji { font-size: 26px; }
+.fx-pairs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fx-pair { aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+.fx-color { display: flex; justify-content: space-between; align-items: center; }
+.fx-color input { width: 56px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; }
+.fx-toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; }
+.fx-toggle input { width: 18px; height: 18px; accent-color: var(--holo); }
+.fx-hint { font-size: 12px; margin: 6px 0 0; }
+.fx-sliders { display: flex; flex-direction: column; gap: 12px; }
+.fx-slider { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.fx-slider__top { display: flex; justify-content: space-between; }
+.fx-slider__value { font-family: var(--mono); color: var(--holo); }
+.fx-slider input { width: 100%; accent-color: var(--holo); }
+.fx-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; align-self: flex-start; }
+.fx-seg button { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 6px 14px; cursor: pointer; }
+.fx-seg button[aria-pressed="true"] { color: var(--bg); background: var(--holo); }
+@media (max-width: 760px) {
+  .fx-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42vh minmax(0, 1fr); }
+  .fx-editor__panel { border-left: 0; border-top: 1px solid var(--line); }
+}

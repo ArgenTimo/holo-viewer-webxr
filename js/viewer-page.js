@@ -224,7 +224,10 @@
       $('ar-btn').addEventListener('click', function () {
         if (p.mode === 'android') {
           if (st !== 'ok' || !xr) { helpFor(st, model); return; }
-          xr.start({ title: model.name || model.id, model: arModel, onStart: pauseViewer, onEnd: resumeViewer })
+          xr.start({
+            title: model.name || model.id, model: arModel, onStart: pauseViewer, onEnd: resumeViewer,
+            effects: fxState ? { definitions: fxState.definitions, model: fxState.model, look: fxState.look, onLook: fxState.setLook } : null,
+          })
             .catch(function (e) {
               // Chrome сам предлагает поставить ARCore; отказ или старая версия
               // приходят сюда как ошибка requestSession.
@@ -276,11 +279,12 @@
   }
 
   // --- Анимации ---------------------------------------------------------------
-  // Встроенные в GLB клипы и клипы из каталога, подмешанные в GLB до загрузки
-  // (js/glb-merge.js). Анимация из каталога играет на модели, только если у них
-  // один rig_id (руководство API, раздел 2). Одобренные оператором анимации с
-  // другого скелета (same_rig: false) показываются, но без ретаргетинга
-  // проиграть их нельзя.
+  // Только проверенные: анимации каталога, которые оператор посмотрел на этой
+  // модели и одобрил (approved_animations), подмешанные в GLB до загрузки
+  // (js/glb-merge.js). Клипы, встроенные в файл модели, не проверены и не
+  // показываются (руководство API, раздел 5; решение 0031 holo-web).
+  // Одобренные под другой скелет (same_rig: false) видны серыми: без
+  // ретаргетинга их не проиграть.
 
   function catalogAnimations(model) {
     return Api.catalog(base).then(function (r) {
@@ -294,11 +298,8 @@
         seen[a.id] = true;
         (a.rig_id === model.rig_id ? playable : foreign).push(a);
       });
-      all.forEach(function (a) {
-        if (!seen[a.id] && model.rig_id && a.rig_id === model.rig_id) { seen[a.id] = true; playable.push(a); }
-      });
-      return { playable: playable, foreign: foreign };
-    }).catch(function () { return { playable: [], foreign: [] }; });
+      return { playable: playable, foreign: foreign, definitions: r.catalog.effects || [] };
+    }).catch(function () { return { playable: [], foreign: [], definitions: [] }; });
   }
 
   function downloadAnimations(list) {
@@ -353,16 +354,9 @@
       list.appendChild(b);
     }
 
-    if (embeddedCount > 0) {
-      var own = group('В файле модели');
-      for (var i = 0; i < Math.min(embeddedCount, count); i++) {
-        var name = '';
-        try { name = animator.getAnimationName(i); } catch (e) { /* без имени */ }
-        add(own, i, name || 'Клип ' + (i + 1));
-      }
-    }
+    // Встроенные в файл клипы не показываем: они не проверены.
     if (merged.added.length || foreign.length || merged.skipped.length) {
-      var cat = group('Из каталога');
+      var cat = group('Проверенные');
       merged.added.forEach(function (a) { if (a.index < count) add(cat, a.index, a.name); });
       merged.skipped.forEach(function (a) {
         var b = clipButton(a.name, null, 'clip-btn--off');
@@ -381,7 +375,22 @@
         cat.parentNode.appendChild(note);
       }
     }
-    if (!buttons.length && !foreign.length && !merged.skipped.length) return;
+    if (embeddedCount > 0) {
+      var hidden = document.createElement('p');
+      hidden.className = 'muted';
+      hidden.textContent = 'Клипы, встроенные в файл модели (' + embeddedCount + '), скрыты: они не проверены оператором.';
+      $('clips').appendChild(hidden);
+    }
+    if (!buttons.length && !foreign.length && !merged.skipped.length) {
+      if (embeddedCount > 0) {
+        var none = document.createElement('p');
+        none.className = 'muted';
+        none.textContent = 'Проверенных анимаций для этой модели пока нет.';
+        $('clips').insertBefore(none, $('clips').firstChild);
+        $('clips-section').hidden = false;
+      }
+      return;
+    }
 
     if (buttons.length) {
       var stopRow = document.createElement('div');
@@ -446,12 +455,85 @@
     sv._camera.setProjectionFov(sv._fov || 45, canvas.width / canvas.height, sv._nearPlane, 1000, Filament.Camera$Fov.VERTICAL);
   }
 
+  // --- Голо-эффекты (решение 0031 holo-web) ------------------------------------
+  // Образ пользователя (палитра, мерцание, дождь, касание, появление) живёт
+  // в браузере и передаётся ссылкой; глитч по багам анимации — от сервиса.
+
+  var effectsReady = Promise.resolve(null);
+  var fxState = null;
+
+  function initEffects(model) {
+    return Promise.all([import('./effects/look.js'), import('./effects/model-effects.js')])
+      .then(function (m) {
+        var lookMod = m[0];
+        var loaded = lookMod.loadLook();
+        var state = {
+          model: m[1].modelEffects(model),
+          look: loaded.look,
+          definitions: [],
+          lookMod: lookMod,
+          setLook: function (next) {
+            state.look = next;
+            lookMod.saveLook(next);
+            renderFx();
+          },
+          attach: function (definitions) { state.definitions = definitions; },
+        };
+        fxState = state;
+        if (loaded.fromLink) toast('Открыт образ по ссылке');
+        renderFx();
+        $('fx-edit').addEventListener('click', function () {
+          import('./effects/editor.js').then(function (ed) {
+            ed.open({
+              title: model.name || model.id,
+              model: arModel,
+              effects: state.model,
+              definitions: state.definitions,
+              look: state.look,
+              shareUrl: shareUrl,
+              onLook: state.setLook,
+            });
+          });
+        });
+        $('fx-section').hidden = false;
+        return state;
+      })
+      .catch(function (e) { console.warn('Эффекты недоступны:', e); return null; });
+  }
+
+  function renderFx() {
+    var s = fxState;
+    if (!s) return;
+    var preset = s.lookMod.PRESETS.filter(function (p) { return p.id === s.look.preset; })[0];
+    $('fx-look').textContent = preset ? preset.emoji + ' ' + preset.name : '🎛 Свой образ';
+    var chips = $('fx-chips');
+    chips.textContent = '';
+    [
+      ['Баги анимации', s.look.bugs.on && !!s.model.glitchSettings, !!s.model.glitchSettings],
+      ['Касание', s.look.contact.on, s.model.hasContactPoints],
+      ['Мерцание', s.look.shimmer.on, true],
+      ['Дождь', s.look.rain.on, true],
+      ['Появление', s.look.materialize.on, true],
+    ].forEach(function (c) {
+      if (!c[2]) return;
+      var el = document.createElement('span');
+      el.className = 'fx-chip';
+      el.dataset.on = String(c[1]);
+      el.textContent = c[0];
+      chips.appendChild(el);
+    });
+    $('fx-note').textContent = s.model.glitchSettings
+      ? 'Баги анимации закрывает голо-глитч: места считает сервис, в AR он включается иконкой.'
+      : 'Для этой модели сервис не включил глитч по багам — остальное работает.';
+  }
+
   // --- Поехали --------------------------------------------------------------
 
   Api.model(base, modelId)
     .catch(function (e) { throw new Error(Api.errorText(e)); })
     .then(function (model) {
       renderInfo(model);
+      effectsReady = initEffects(model);
       wireAr(model);
 
       var glb = Api.fileOf(model, 'glb');
@@ -463,7 +545,7 @@
       var engine = engineReady
         .catch(function () { throw new Error('3D-движок не запустился: браузеру нужен WebGL 2 и WebAssembly.'); });
       var anims = catalogAnimations(model).then(function (c) {
-        return downloadAnimations(c.playable).then(function (files) { return { files: files, foreign: c.foreign }; });
+        return downloadAnimations(c.playable).then(function (files) { return { files: files, foreign: c.foreign, definitions: c.definitions }; });
       });
 
       return Promise.all([engine, bytes, anims]).then(function (r) {
@@ -477,7 +559,12 @@
           catch (e) { console.warn('Не удалось подмешать анимации из каталога:', e); }
         }
 
-        resolveArModel({ buffer: merged.buffer, embeddedCount: embeddedCount });
+        var playlist = merged.added.map(function (a) {
+          return { index: a.index, name: a.name, animation_id: a.animation_id, clip: a.clip };
+        });
+        var def = playlist.filter(function (p) { return p.animation_id === model.default_animation_id; })[0];
+        resolveArModel({ buffer: merged.buffer, playlist: playlist, defaultIndex: def ? def.index : -1 });
+        effectsReady.then(function (fx) { if (fx) fx.attach(animSet.definitions); });
         var blobUrl = URL.createObjectURL(new Blob([merged.buffer], { type: 'model/gltf-binary' }));
         $('loader-text').textContent = 'Подготовка сцены…';
         return sv.loadModel(blobUrl)

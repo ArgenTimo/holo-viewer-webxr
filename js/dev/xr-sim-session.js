@@ -138,6 +138,13 @@ class SimSession extends EventTarget {
       this.enabledFeatures.push('dom-overlay');
       this._overlay = overlayRoot;
     }
+    // depth-sensing: карта глубины — лучами в комнату (кубы и пол), как у
+    // телефона с ToF/ARCore Depth. Только cpu-optimized, как просит приложение.
+    if ([].concat(init.requiredFeatures || [], init.optionalFeatures || []).includes('depth-sensing')) {
+      this.enabledFeatures.push('depth-sensing');
+      this.depthUsage = 'cpu-optimized';
+      this.depthDataFormat = 'float32';
+    }
 
     // Поза «телефона» в мире комнаты. local — начало там, где стартовала
     // сессия, с тем же курсом (как у ARCore).
@@ -301,6 +308,15 @@ class SimSession extends EventTarget {
         if (space === session._inputSource.targetRaySpace) return { transform: rigid(inSpace(base, viewerWorld)), emulatedPosition: false };
         return null;
       },
+      // XRCPUDepthInformation: getDepthInMeters(u, v) — расстояние вдоль оси
+      // взгляда до реальной поверхности в точке экрана (u вправо, v вниз).
+      getDepthInformation() {
+        if (!session.enabledFeatures.includes('depth-sensing')) return null;
+        return {
+          width: 160, height: 90, rawValueToMeters: 1, normDepthBufferFromNormView: { matrix: new Float32Array(16) },
+          getDepthInMeters: (u, v) => session._depthAt(viewerWorld, u, v),
+        };
+      },
       getHitTestResults(source) {
         if (!session._hitSources.has(source)) return [];
         const hit = session._hitTest(viewerWorld);
@@ -308,6 +324,18 @@ class SimSession extends EventTarget {
         return [{ getPose(space) { return { transform: rigid(inSpace(space, hit)), emulatedPosition: false }; } }];
       },
     };
+  }
+
+  _depthAt(viewerWorld, u, v) {
+    const ndc = new THREE.Vector3(u * 2 - 1, 1 - v * 2, 0.5).unproject(this._camera);
+    const origin = new THREE.Vector3().setFromMatrixPosition(viewerWorld);
+    const dir = ndc.sub(origin).normalize();
+    this._raycaster.set(origin, dir);
+    this._raycaster.far = 8;
+    const hit = this._raycaster.intersectObjects(this._surfaces, false)[0];
+    if (!hit) return 0;
+    const forward = new THREE.Vector3(0, 0, -1).transformDirection(viewerWorld);
+    return hit.point.sub(origin).dot(forward);
   }
 
   // Луч из центра экрана. Как ARCore по умолчанию — только горизонтальные

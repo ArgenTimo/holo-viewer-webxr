@@ -79,6 +79,14 @@
           </button>
         </div>
 
+        <section class="side__section fx-section" id="fx-section" hidden>
+          <h2>Голо-эффекты</h2>
+          <p class="fx-look" id="fx-look"></p>
+          <div class="fx-chips" id="fx-chips"></div>
+          <button class="btn btn--primary" type="button" id="fx-edit">Настроить эффекты</button>
+          <p class="muted fx-note" id="fx-note"></p>
+        </section>
+
         <section class="side__section" id="clips-section" hidden>
           <h2>Анимации</h2>
           <div class="clip-groups" id="clips"></div>
@@ -99,6 +107,8 @@
       <button type="button" class="xr-exit" id="xr-exit" aria-label="Выйти из AR">✕</button>
     </div>
     <p class="xr-hint" id="xr-hint" role="status"></p>
+    <div class="xr-fx-bar" id="xr-fx" role="toolbar" aria-label="Эффекты"></div>
+    <p class="xr-note" id="xr-note" hidden></p>
     <div class="xr-panel" id="xr-panel" hidden>
       <div class="xr-clips" id="xr-clips"></div>
     </div>

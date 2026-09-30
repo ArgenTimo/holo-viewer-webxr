@@ -1,0 +1,75 @@
+<!doctype html>
+<!--
+  Самопроверка эффектов: наша арифметика (js/effects/holo-math.js) против
+  эталона сервиса GET /api/v1/effects/holo_glitch/reference — через веб, как
+  любой клиент. Всё зелёное — на телефоне эффекты совпадут с консолью holo-web.
+  Адрес API — как у просмотрщика (?api=… или запомненный).
+-->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка эффектов — Holo Viewer</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+    .row { font: 13px var(--mono); padding: 3px 0; border-bottom: 1px solid var(--line); }
+    .ok { color: var(--ok); } .bad { color: var(--err); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Проверка эффектов против эталона сервиса</h1>
+  <p id="summary" class="muted">Загрузка эталона…</p>
+  <div id="rows"></div>
+</main>
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script type="module">
+  import * as M from '../js/effects/holo-math.js';
+
+  const base = window.HoloApi.resolveBase();
+  const rows = document.getElementById('rows');
+  let pass = 0, fail = 0;
+  const near = (a, b) => Math.abs(a - b) < 1e-4;
+  function report(name, ok, detail) {
+    ok ? pass++ : fail++;
+    const div = document.createElement('div');
+    div.className = 'row ' + (ok ? 'ok' : 'bad');
+    div.textContent = (ok ? '✓ ' : '✗ ') + name + (ok ? '' : ' — ' + detail);
+    rows.appendChild(div);
+  }
+
+  try {
+    const ref = await (await fetch(base + '/api/v1/effects/holo_glitch/reference', { cache: 'no-store' })).json();
+    for (const c of ref.shown) {
+      const got = Math.round(M.shownIntensity(c.score, c.sensitivity, c.strength) * 1e4) / 1e4;
+      report(`shownIntensity(${c.score}, ${c.sensitivity}, ${c.strength})`, near(got, c.expected), `${got} ≠ ${c.expected}`);
+    }
+    for (const c of ref.timelines) {
+      const volume = { intensity: c.intensity };
+      const got = M.glitchTimeline(volume, c.fps, c.settings, c.loop).map((v) => Math.round(v * 1e4) / 1e4);
+      const ok = got.length === c.expected.length && got.every((v, i) => near(v, c.expected[i]));
+      report(`glitchTimeline: ${c.name}`, ok, `${JSON.stringify(got)} ≠ ${JSON.stringify(c.expected)}`);
+    }
+    for (const c of ref.contacts) {
+      const [bx, by, bz] = c.ball.center;
+      const got = M.contactSpheres(c.points, (x, y, z) => Math.hypot(x - bx, y - by, z - bz) - c.ball.radius, { margin: c.ball.margin });
+      const ok = got.length === c.expected.length && got.every((s, i) =>
+        near(s.radius, c.expected[i].radius) && near(s.intensity, c.expected[i].intensity) &&
+        s.center.every((v, k) => near(v, c.expected[i].center[k])));
+      report(`contactSpheres: шар в ${c.ball.center.join(', ')}`, ok, `${JSON.stringify(got)} ≠ ${JSON.stringify(c.expected)}`);
+    }
+    for (const c of ref.contact_shown) {
+      const got = Math.round(M.contactShown(c.intensity, c.strength) * 1e4) / 1e4;
+      report(`contactShown(${c.intensity}, ${c.strength})`, near(got, c.expected), `${got} ≠ ${c.expected}`);
+    }
+    document.getElementById('summary').textContent =
+      `API ${base}: совпало ${pass}, расходится ${fail}.` + (fail ? '' : ' Арифметика эффектов как у сервиса.');
+    document.title = (fail ? '✗ ' : '✓ ') + document.title;
+  } catch (e) {
+    document.getElementById('summary').textContent = 'Не удалось получить эталон: ' + e.message;
+  }
+</script>
+</body>
+</html>

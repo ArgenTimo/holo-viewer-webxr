@@ -7,17 +7,16 @@
 # телефона можно, но AR там не запустится. Cloudflare quick tunnel даёт
 # настоящий сертификат без аккаунта и без открытия портов.
 #
-#   bash scripts/share.sh                 — порт 8090, API инстанса друга
+#   HOLO_API=https://…  bash scripts/share.sh   — API holo-web по его адресу
+#   bash scripts/share.sh                       — API из js/config.js
 #   VIEWER_PORT=8091 bash scripts/share.sh
-#   HOLO_API=https://…  bash scripts/share.sh   — другой API
 #
-# Адрес API по умолчанию читается из ../holo-web/.friend/url (его пишет
-# `npm run friend` в holo-web) при каждом запросе js/config.js, так что
-# перезапуск туннеля API не ломает просмотрщик.
+# С holo-web просмотрщик общается только через веб: адрес API — это URL
+# (переменная HOLO_API, параметр ?api= или js/config.js), никаких файлов
+# соседнего проекта.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOLO_WEB="${HOLO_WEB:-$(cd "$ROOT/.." && pwd)/holo-web}"
 STATE="$ROOT/.share"
 PORT="${VIEWER_PORT:-8090}"
 mkdir -p "$STATE"
@@ -38,13 +37,9 @@ fi
 if [ -n "${HOLO_API:-}" ]; then
   export HOLO_API
   API_URL="$HOLO_API"
-elif [ -f "$HOLO_WEB/.friend/url" ]; then
-  export HOLO_API_FILE="$HOLO_WEB/.friend/url"
-  API_URL="$(cat "$HOLO_API_FILE")"
 else
   API_URL="$(sed -n "s/.*DEFAULT_API: *'\([^']*\)'.*/\1/p" "$ROOT/js/config.js")"
-  red "Инстанс API друга не найден ($HOLO_WEB/.friend/url). Беру адрес из js/config.js: $API_URL"
-  red "Запустите в holo-web: npm run friend"
+  info "HOLO_API не задан — беру адрес из js/config.js: $API_URL"
 fi
 if curl -fsS -o /dev/null -m 10 "$API_URL/api/v1/health"; then
   green "API отвечает: $API_URL"
@@ -54,7 +49,6 @@ fi
 
 # --- cloudflared --------------------------------------------------------------
 CLOUDFLARED="$(command -v cloudflared || true)"
-[ -n "$CLOUDFLARED" ] || CLOUDFLARED="$HOLO_WEB/.tools/bin/cloudflared"
 if [ ! -x "$CLOUDFLARED" ]; then
   CLOUDFLARED="$STATE/cloudflared"
   if [ ! -x "$CLOUDFLARED" ]; then

@@ -3,9 +3,9 @@
 
 Отличия от `python3 -m http.server`:
 - Cache-Control: no-cache — телефон через туннель всегда получает свежий код;
-- js/config.js отдаётся с актуальным DEFAULT_API: адрес API берётся при
-  каждом запросе (переменная HOLO_API или файл HOLO_API_FILE), так что после
-  перезапуска туннеля API править config.js руками не нужно.
+- js/config.js отдаётся с DEFAULT_API из переменной HOLO_API (URL), так что
+  править config.js руками не нужно. С holo-web просмотрщик связан только
+  через веб: никаких чужих файлов на диске.
 
 Запуск: python3 scripts/serve.py [порт]   (слушает только 127.0.0.1)
 """
@@ -20,15 +20,8 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
 
 
 def current_api():
-    path = os.environ.get('HOLO_API_FILE')
-    if path:
-        try:
-            value = Path(path).read_text().strip()
-            if value.startswith(('https://', 'http://')):
-                return value
-        except OSError:
-            pass
-    return os.environ.get('HOLO_API') or None
+    value = os.environ.get('HOLO_API', '').strip()
+    return value if value.startswith(('https://', 'http://')) else None
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
