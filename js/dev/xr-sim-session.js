@@ -19,6 +19,9 @@ const WALK_MPS = 1.2;
 const LOOK_RAD_PER_PX = 0.0045;
 const DRAG_PX = 6; // сдвиг больше — поворот, меньше — касание
 const Z_WORLD = 2147483645; // под canvas приложения, под оверлеем
+// На компьютере сессия идёт в рамке телефона: интерфейс AR верстается по
+// ширине настоящего экрана, а не по окну браузера. Размер — Pixel 8.
+const PHONE = { w: 412, h: 915 };
 
 export function createSession(init) {
   return new SimSession(init);
@@ -220,12 +223,47 @@ class SimSession extends EventTarget {
 
     // Canvas приложения (.xr-canvas) — над комнатой; на телефоне так же
     // лежит WebXR-слой над видеопотоком камеры.
+    // В рамке: комната, canvas приложения и dom-overlay — один прямоугольник
+    // размером с телефон. transform у оверлея делает его границами для его
+    // position: fixed-детей (иконки эффектов, заметки), как экран телефона.
+    // !important: three.js (renderer.setSize) и сам симулятор задают canvas
+    // размеры inline-стилями, а в рамке решает она.
+    const box = ['left:50%', 'top:50%', 'right:auto', 'bottom:auto', 'width:var(--sim-w)', 'height:var(--sim-h)',
+      'transform:translate(-50%,-50%) scale(var(--sim-s))', 'border-radius:34px'].map((r) => r + '!important;').join('');
     this._style = document.createElement('style');
     this._style.textContent =
       '.xr-canvas{z-index:' + (Z_WORLD + 1) + ';touch-action:none}' +
-      'html.xr-sim-active,html.xr-sim-active body{overflow:hidden}';
+      'html.xr-sim-active,html.xr-sim-active body{overflow:hidden}' +
+      'html.xr-sim-framed canvas.xr-sim-world,html.xr-sim-framed canvas.xr-canvas,html.xr-sim-framed .xr-overlay{' + box + '}' +
+      'html.xr-sim-framed .xr-overlay{overflow:hidden}' +
+      'html.xr-sim-framed canvas.xr-sim-world{box-shadow:0 0 0 12px #000,0 0 0 14px #2a3140,0 30px 90px rgba(0,0,0,.7)}' +
+      '.xr-sim-backdrop{position:fixed;inset:0;z-index:' + (Z_WORLD - 1) + ';background:#0b0f16;color:#e9edf5;' +
+      'font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
+      '.xr-sim-legend{position:absolute;left:32px;top:50%;transform:translateY(-50%);width:min(280px,calc(50vw - var(--sim-w)*var(--sim-s)/2 - 64px))}' +
+      '.xr-sim-legend h2{margin:0 0 4px;font-size:18px}.xr-sim-legend p{margin:0 0 14px;opacity:.75}' +
+      '.xr-sim-legend dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}.xr-sim-legend dd{margin:0;opacity:.75}' +
+      '.xr-sim-legend kbd{font:12px ui-monospace,monospace;padding:1px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.25)}' +
+      '@media (max-width:1100px){.xr-sim-legend{display:none}}';
     document.head.appendChild(this._style);
     document.documentElement.classList.add('xr-sim-active');
+
+    // Рамка — там, где нет тача и окно шире телефона. На телефоне и в
+    // dev/phone.html (узкий iframe) — на весь экран, как настоящий AR.
+    this._framed = window.matchMedia('(pointer: fine)').matches && window.innerWidth > 700;
+    if (this._framed) {
+      document.documentElement.classList.add('xr-sim-framed');
+      this._backdrop = document.createElement('div');
+      this._backdrop.className = 'xr-sim-backdrop';
+      this._backdrop.innerHTML =
+        '<div class="xr-sim-legend"><h2>AR в виртуальной комнате</h2>' +
+        '<p>Тот же AR-режим, что на телефоне, только вместо камеры — комната с кубами. Прицел ищет пол по центру экрана.</p>' +
+        '<dl><dt>Перетаскивание</dt><dd>повернуть телефон</dd>' +
+        '<dt>Клик</dt><dd>касание: поставить / переставить</dd>' +
+        '<dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>идти, <kbd>Shift</kbd> — быстрее</dd>' +
+        '<dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>ниже / выше</dd>' +
+        '<dt><kbd>Esc</kbd></dt><dd>выйти</dd></dl></div>';
+      document.body.appendChild(this._backdrop);
+    }
 
     this._onResize = () => this._resize();
     window.addEventListener('resize', this._onResize);
@@ -233,7 +271,16 @@ class SimSession extends EventTarget {
   }
 
   _resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    let w = window.innerWidth, h = window.innerHeight;
+    if (this._framed) {
+      const s = Math.min(1, (window.innerHeight - 56) / PHONE.h);
+      const root = document.documentElement.style;
+      root.setProperty('--sim-w', PHONE.w + 'px');
+      root.setProperty('--sim-h', PHONE.h + 'px');
+      root.setProperty('--sim-s', String(s));
+      w = PHONE.w;
+      h = PHONE.h;
+    }
     this._renderer.setSize(w, h, false);
     this._camera.aspect = w / h;
     // Камера телефона: в портрете ~60° по вертикали, в ландшафте ~65° по горизонтали.
@@ -364,6 +411,7 @@ class SimSession extends EventTarget {
 
     this._onKeyDown = (e) => {
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
+      if (e.code === 'Escape') { this.end(); return; }
       keys.add(e.code);
       if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
     };
@@ -398,7 +446,7 @@ class SimSession extends EventTarget {
       const d = drag;
       drag = null;
       if (d.moved || pointers.size) return;
-      this._tap(d.target);
+      if (d.scene || inOverlay(d.target)) this._tap(d.target);
     };
 
     window.addEventListener('keydown', this._onKeyDown);
@@ -463,6 +511,8 @@ class SimSession extends EventTarget {
     this._renderer.dispose();
     this._renderer.domElement.remove();
     this._style.remove();
-    document.documentElement.classList.remove('xr-sim-active');
+    if (this._backdrop) this._backdrop.remove();
+    document.documentElement.classList.remove('xr-sim-active', 'xr-sim-framed');
+    ['--sim-w', '--sim-h', '--sim-s'].forEach((k) => document.documentElement.style.removeProperty(k));
   }
 }

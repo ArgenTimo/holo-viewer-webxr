@@ -197,6 +197,16 @@
     // выполниться, пока действует жест пользователя.
     var xrModule = state.then(function (st) { return st === 'ok' ? import('./webxr-ar.js') : null; }).catch(function () { return null; });
 
+    function arOpts(onEnd) {
+      return {
+        title: model.name || model.id, model: arModel, onStart: pauseViewer,
+        onEnd: function () { resumeViewer(); if (onEnd) onEnd(); },
+        effects: fxState ? { definitions: fxState.definitions, model: fxState.model, look: fxState.look, onLook: fxState.setLook } : null,
+      };
+    }
+
+    wireArSim(arOpts);
+
     Promise.all([state, xrModule]).then(function (r) {
       var st = r[0], xr = r[1];
       var p = st === 'ok' || AR.isAndroid ? { mode: 'android' } : AR.plan(model);
@@ -224,10 +234,7 @@
       $('ar-btn').addEventListener('click', function () {
         if (p.mode === 'android') {
           if (st !== 'ok' || !xr) { helpFor(st, model); return; }
-          xr.start({
-            title: model.name || model.id, model: arModel, onStart: pauseViewer, onEnd: resumeViewer,
-            effects: fxState ? { definitions: fxState.definitions, model: fxState.model, look: fxState.look, onLook: fxState.setLook } : null,
-          })
+          xr.start(arOpts())
             .catch(function (e) {
               // Chrome сам предлагает поставить ARCore; отказ или старая версия
               // приходят сюда как ошибка requestSession.
@@ -243,6 +250,30 @@
     });
     $('qr-close').addEventListener('click', function () { $('qr-sheet').hidden = true; $('ar-btn').focus(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('qr-sheet').hidden = true; hideArHelp(); } });
+  }
+
+  // «AR в виртуальной комнате»: тот же js/webxr-ar.js, но устройство —
+  // симулятор (js/dev/xr-sim.js), а вместо камеры — комната с кубами. Есть
+  // везде, в том числе на iPhone, где WebXR нет вовсе. Настоящий navigator.xr
+  // подменяется только на время сессии.
+  function wireArSim(arOpts) {
+    var sim = window.HoloXrSim;
+    // С ?xrsim=1 симулятор и так стоит за основной кнопкой «Открыть в AR».
+    if (!sim || sim.enabledByFlag) return;
+    var btn = $('ar-sim-btn');
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      if (sim.active) return;
+      btn.disabled = true;
+      sim.install();
+      import('./webxr-ar.js')
+        .then(function (xr) { return xr.start(arOpts(function () { sim.uninstall(); btn.disabled = false; })); })
+        .catch(function (e) {
+          sim.uninstall();
+          btn.disabled = false;
+          toast('Не удалось запустить симуляцию AR' + (e && e.message ? ': ' + e.message : ''));
+        });
+    });
   }
 
   // --- Загрузка GLB с прогрессом --------------------------------------------

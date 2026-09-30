@@ -72,6 +72,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 22,7 22,17 12,22 2,17 2,7"/><polyline points="2,7 12,12 22,7"/><line x1="12" y1="12" x2="12" y2="22"/></svg>
             <span id="ar-btn-text">Открыть в AR</span>
           </button>
+          <button class="btn" type="button" id="ar-sim-btn" hidden title="AR-режим с тем же интерфейсом, но вместо камеры — виртуальная комната">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="3,15 9,11 15,15 21,11"/><rect x="13" y="6" width="4" height="4"/></svg>
+            AR в виртуальной комнате
+          </button>
           <p class="ar-note" id="ar-note" hidden></p>
           <button class="btn" type="button" id="share-btn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
@@ -114,7 +118,7 @@
     </div>
   </div>
 
-  <!-- Симулятор AR для разработки: без ?xrsim=1 ничего не делает (js/dev/xr-sim.js). -->
+  <!-- Симулятор AR: кнопка «AR в виртуальной комнате» и режим ?xrsim=1 (js/dev/xr-sim.js). -->
   <script src="js/dev/xr-sim.js"></script>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
