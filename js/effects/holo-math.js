@@ -160,7 +160,7 @@ export const DEFAULT_STYLE = {
   color: '#63e6ff', color2: '#ff4fd8', tint: 0.6, scanlines_per_m: 160, scanline_strength: 0.5, glow: 0.6, pixel_px: 2,
 };
 export const DEFAULT_WIREFRAME = {
-  opacity: 0.1, color_mix: 0, sweep_every_s: 5, sweep_height_m: 0.15, sweep_speed_m_s: 0.8, sweep_glow: 0.8, sweep_direction: 'down',
+  opacity: 0.5, color_mix: 0, sweep_every_s: 5, sweep_height_m: 0.15, sweep_speed_m_s: 0.8, sweep_glow: 0.8, sweep_direction: 'down',
 };
 
 export function withDefaults(defaults, value) {
@@ -171,4 +171,11 @@ export function withDefaults(defaults, value) {
     }
   }
   return out;
+}
+
+// Альфа рёбер сетки из «видимости» 0..1: квадратичная кривая, максимум 0.15
+// (mobile.html §13; wireAlpha в shared/src/effects.ts holo-web).
+export function wireAlpha(opacity) {
+  const o = Math.min(1, Math.max(0, opacity));
+  return 0.15 * o * o;
 }

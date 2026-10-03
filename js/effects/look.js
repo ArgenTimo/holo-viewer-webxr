@@ -37,11 +37,11 @@ export const PRESETS = [
   },
   {
     id: 'matrix', name: 'Матрица', emoji: '💚',
-    look: { palette: { color: '#3dff7a', color2: '#b7ff3d' }, shimmer: { on: true, hologram: 0.5, rim: 0.3, glitter: 0.1, opacity: 0.8, sweep_every_s: 3, sweep_strength: 0.9 }, rain: { on: true, intensity: 0.85, speed_m_s: 4.5, streak_m: 0.25, trickle: 0.2 }, style: { scanlines_per_m: 260, scanline_strength: 0.7 }, wireframe: { on: true, opacity: 0.12, sweep_every_s: 2.5, sweep_speed_m_s: 1.4 } },
+    look: { palette: { color: '#3dff7a', color2: '#b7ff3d' }, shimmer: { on: true, hologram: 0.5, rim: 0.3, glitter: 0.1, opacity: 0.8, sweep_every_s: 3, sweep_strength: 0.9 }, rain: { on: true, intensity: 0.85, speed_m_s: 4.5, streak_m: 0.25, trickle: 0.2 }, style: { scanlines_per_m: 260, scanline_strength: 0.7 }, wireframe: { on: true, opacity: 0.89, sweep_every_s: 2.5, sweep_speed_m_s: 1.4 } },
   },
   {
     id: 'neon', name: 'Неон-сити', emoji: '🌆',
-    look: { palette: { color: '#ff3df2', color2: '#3de1ff' }, shimmer: { on: true, hologram: 0.3, rim: 0.9, glitter: 0.35, opacity: 1, sweep_every_s: 6 }, rain: { on: true, intensity: 0.45, speed_m_s: 3, streak_m: 0.14, trickle: 0.6 }, style: { glow: 0.9 }, wireframe: { on: true, opacity: 0.08, color_mix: 1, sweep_every_s: 4 } },
+    look: { palette: { color: '#ff3df2', color2: '#3de1ff' }, shimmer: { on: true, hologram: 0.3, rim: 0.9, glitter: 0.35, opacity: 1, sweep_every_s: 6 }, rain: { on: true, intensity: 0.45, speed_m_s: 3, streak_m: 0.14, trickle: 0.6 }, style: { glow: 0.9 }, wireframe: { on: true, opacity: 0.73, color_mix: 1, sweep_every_s: 4 } },
   },
   {
     id: 'gold', name: 'Золото', emoji: '✨',
@@ -49,7 +49,7 @@ export const PRESETS = [
   },
   {
     id: 'storm', name: 'Кибершторм', emoji: '⚡',
-    look: { palette: { color: '#8be9ff', color2: '#ffffff' }, shimmer: { on: true, hologram: 0.4, rim: 0.5, flicker: 0.8, glitter: 0.3, opacity: 0.85, sweep_every_s: 2, sweep_speed_m_s: 2.5, sweep_strength: 1 }, rain: { on: true, intensity: 1, speed_m_s: 6, streak_m: 0.3, trickle: 0.8 }, style: { glow: 1, pixel_px: 1 }, wireframe: { on: true, opacity: 0.1, sweep_every_s: 1.5, sweep_speed_m_s: 3, sweep_glow: 1 } },
+    look: { palette: { color: '#8be9ff', color2: '#ffffff' }, shimmer: { on: true, hologram: 0.4, rim: 0.5, flicker: 0.8, glitter: 0.3, opacity: 0.85, sweep_every_s: 2, sweep_speed_m_s: 2.5, sweep_strength: 1 }, rain: { on: true, intensity: 1, speed_m_s: 6, streak_m: 0.3, trickle: 0.8 }, style: { glow: 1, pixel_px: 1 }, wireframe: { on: true, opacity: 0.82, sweep_every_s: 1.5, sweep_speed_m_s: 3, sweep_glow: 1 } },
   },
 ];
 
@@ -176,7 +176,7 @@ export function surpriseLook(current) {
     },
     rain: { ...current.rain, on: r() < 0.45, intensity: 0.2 + r() * 0.8, speed_m_s: 2 + r() * 4, streak_m: 0.06 + r() * 0.25 },
     style: { ...current.style, glow: 0.4 + r() * 0.6, scanlines_per_m: pick([120, 160, 220, 300]), scanline_strength: 0.3 + r() * 0.5 },
-    wireframe: { ...current.wireframe, on: r() < 0.4, opacity: 0.05 + r() * 0.12, color_mix: pick([0, 1, 0.5]), sweep_every_s: pick([2, 4, 6]) },
+    wireframe: { ...current.wireframe, on: r() < 0.4, opacity: 0.3 + r() * 0.6, color_mix: pick([0, 1, 0.5]), sweep_every_s: pick([2, 4, 6]) },
   });
 }
 

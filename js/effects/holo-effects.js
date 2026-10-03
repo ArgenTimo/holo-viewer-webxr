@@ -8,7 +8,7 @@
 // (HOLO), как у эталона сервиса; арифметика — js/effects/holo-math.js.
 import * as THREE from 'three';
 
-import { DEFAULT_STYLE, contactShown, glitchTimeline, glitterDensity, rainLevels, sweepAt } from './holo-math.js';
+import { DEFAULT_STYLE, contactShown, glitchTimeline, glitterDensity, rainLevels, sweepAt, wireAlpha } from './holo-math.js';
 
 const MAX_VOLUMES = 24;
 
@@ -17,7 +17,7 @@ const MAX_VOLUMES = 24;
 const P = {
   glitch: { block_px: 2, dropout: 0.35, opacity: 0.35, jitter_m: 0.012, flicker_hz: 14, scanlines_per_m: 180, falloff: 0.35 },
   rain: { column_m: 0.004, rate_hz: 5, drop_life_s: 0.18, up_from: 0.15, trickle_speed_m_s: 0.07, trickle_m: 0.035 },
-  shimmer: { scanlines_per_m: 140, scan_speed_m_s: 0.05, glitter_rate_hz: 2.5, glitter_life_s: 0.3 },
+  shimmer: { scanlines_per_m: 140, scan_speed_m_s: 0.05, glitter_rate_hz: 5, glitter_life_s: 0.18 },
 };
 
 export function applyDefinitions(definitions) {
@@ -165,15 +165,17 @@ vec3 holoBase = gl_FragColor.rgb;
     float dip = step(0.97, glitchHash(vec2(floor(uGlitchTime * 6.0), 9.1)));
     c *= 1.0 - uShimFlicker * (0.06 * flutter + 0.25 * dip);
     c += holoPalette(p) * uShimRim * fresnel * (0.35 + 0.65 * uStyleGlow);
-    vec2 cell = floor(gl_FragCoord.xy / uStylePx);
+    // Глиттер как брызги дождя: пиксель вспыхивает сразу и гаснет, цвет
+    // палитры с белым сердечником.
+    vec2 cell = floor(gl_FragCoord.xy / uShimGlitterPx);
     float t = uGlitchTime * ${f(S.glitter_rate_hz, 2)} + glitchHash(cell * 0.53) * 23.0;
     float slot = floor(t);
     float age = fract(t) / ${f(S.glitter_rate_hz * S.glitter_life_s, 3)};
     if (age < 1.0 && rareHash(cell * 1.3 + slot * 2.1) < uShimGlitter * (0.5 + 1.5 * fresnel)) {
-      float twinkle = sin(age * 3.14159);
-      float pick = glitchHash(cell + slot);
-      vec3 spark = pick < 0.5 ? vec3(1.0) : (pick < 0.75 ? uGlitchColor : uGlitchColor2);
-      c = mix(c, spark * (1.1 + 0.6 * uStyleGlow), twinkle * 0.9);
+      float flash = (1.0 - age) * (1.0 - age);
+      vec3 tint = glitchHash(cell + slot) < 0.5 ? uGlitchColor : uGlitchColor2;
+      vec3 spark = mix(tint, vec3(1.0), 0.6) * (1.1 + 0.5 * flash) * (1.0 + 0.4 * uStyleGlow);
+      c = mix(c, spark, clamp(flash * 1.1, 0.0, 0.95));
     }
     gl_FragColor.rgb = c;
   }
@@ -378,7 +380,7 @@ export class HoloEffects {
     const u = this.uniforms;
     if (settings && !this.wires.length) this.buildWires();
     for (const w of this.wires) w.visible = Boolean(settings);
-    u.uWireOpacity.value = settings?.opacity ?? 0;
+    u.uWireOpacity.value = wireAlpha(settings?.opacity ?? 0);
     u.uWireMix.value = settings?.color_mix ?? 0;
     u.uWireSweepH.value = settings?.sweep_height_m ?? 0.15;
     u.uWireGlow.value = settings?.sweep_glow ?? 0;
