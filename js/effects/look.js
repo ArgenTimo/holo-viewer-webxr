@@ -5,7 +5,9 @@
 //
 // Образ живёт в localStorage и передаётся ссылкой: …view.html?model=…#look=<base64>.
 // Открывший ссылку видит ту же модель в том же стиле — ради этого всё и затевалось.
-import { DEFAULT_RAIN, DEFAULT_SHIMMER, withDefaults } from './holo-math.js';
+import { DEFAULT_RAIN, DEFAULT_SHIMMER, DEFAULT_STYLE, DEFAULT_WIREFRAME, withDefaults } from './holo-math.js';
+
+const { color: _c, color2: _c2, ...STYLE_KNOBS } = DEFAULT_STYLE;
 
 const STORAGE = 'holo-viewer.look.v1';
 
@@ -18,6 +20,9 @@ export const DEFAULT_LOOK = {
   shimmer: { on: true, ...DEFAULT_SHIMMER },
   rain: { on: false, ...DEFAULT_RAIN },
   materialize: { on: true, duration_s: 1.4 },
+  // Вид всех эффектов (holo_style): палитра выше, остальное здесь.
+  style: { ...STYLE_KNOBS },
+  wireframe: { on: false, ...DEFAULT_WIREFRAME },
 };
 
 // Пресеты: готовые «образы» с именем — их показывают друзьям.
@@ -32,11 +37,11 @@ export const PRESETS = [
   },
   {
     id: 'matrix', name: 'Матрица', emoji: '💚',
-    look: { palette: { color: '#3dff7a', color2: '#b7ff3d' }, shimmer: { on: true, hologram: 0.5, rim: 0.3, glitter: 0.1, opacity: 0.8, sweep_every_s: 3, sweep_strength: 0.9 }, rain: { on: true, intensity: 0.85, speed_m_s: 4.5, streak_m: 0.25, trickle: 0.2 } },
+    look: { palette: { color: '#3dff7a', color2: '#b7ff3d' }, shimmer: { on: true, hologram: 0.5, rim: 0.3, glitter: 0.1, opacity: 0.8, sweep_every_s: 3, sweep_strength: 0.9 }, rain: { on: true, intensity: 0.85, speed_m_s: 4.5, streak_m: 0.25, trickle: 0.2 }, style: { scanlines_per_m: 260, scanline_strength: 0.7 }, wireframe: { on: true, opacity: 0.12, sweep_every_s: 2.5, sweep_speed_m_s: 1.4 } },
   },
   {
     id: 'neon', name: 'Неон-сити', emoji: '🌆',
-    look: { palette: { color: '#ff3df2', color2: '#3de1ff' }, shimmer: { on: true, hologram: 0.3, rim: 0.9, glitter: 0.35, opacity: 1, sweep_every_s: 6 }, rain: { on: true, intensity: 0.45, speed_m_s: 3, streak_m: 0.14, trickle: 0.6 } },
+    look: { palette: { color: '#ff3df2', color2: '#3de1ff' }, shimmer: { on: true, hologram: 0.3, rim: 0.9, glitter: 0.35, opacity: 1, sweep_every_s: 6 }, rain: { on: true, intensity: 0.45, speed_m_s: 3, streak_m: 0.14, trickle: 0.6 }, style: { glow: 0.9 }, wireframe: { on: true, opacity: 0.08, color_mix: 1, sweep_every_s: 4 } },
   },
   {
     id: 'gold', name: 'Золото', emoji: '✨',
@@ -44,7 +49,7 @@ export const PRESETS = [
   },
   {
     id: 'storm', name: 'Кибершторм', emoji: '⚡',
-    look: { palette: { color: '#8be9ff', color2: '#ffffff' }, shimmer: { on: true, hologram: 0.4, rim: 0.5, flicker: 0.8, glitter: 0.3, opacity: 0.85, sweep_every_s: 2, sweep_speed_m_s: 2.5, sweep_strength: 1 }, rain: { on: true, intensity: 1, speed_m_s: 6, streak_m: 0.3, trickle: 0.8 } },
+    look: { palette: { color: '#8be9ff', color2: '#ffffff' }, shimmer: { on: true, hologram: 0.4, rim: 0.5, flicker: 0.8, glitter: 0.3, opacity: 0.85, sweep_every_s: 2, sweep_speed_m_s: 2.5, sweep_strength: 1 }, rain: { on: true, intensity: 1, speed_m_s: 6, streak_m: 0.3, trickle: 0.8 }, style: { glow: 1, pixel_px: 1 }, wireframe: { on: true, opacity: 0.1, sweep_every_s: 1.5, sweep_speed_m_s: 3, sweep_glow: 1 } },
   },
 ];
 
@@ -57,6 +62,8 @@ export function presetLook(id) {
     palette: { ...DEFAULT_LOOK.palette, ...preset.look.palette },
     shimmer: { ...DEFAULT_LOOK.shimmer, ...preset.look.shimmer },
     rain: { ...DEFAULT_LOOK.rain, ...preset.look.rain },
+    style: { ...DEFAULT_LOOK.style, ...preset.look.style },
+    wireframe: { ...DEFAULT_LOOK.wireframe, ...preset.look.wireframe },
   });
 }
 
@@ -79,6 +86,13 @@ export function normalize(raw) {
   });
   const contact = clampAll(withDefaults(DEFAULT_LOOK.contact, r.contact), { margin_m: [0, 0.1] });
   const materialize = clampAll(withDefaults(DEFAULT_LOOK.materialize, r.materialize), { duration_s: [0.4, 4] });
+  const style = clampAll(withDefaults(DEFAULT_LOOK.style, r.style), {
+    tint: [0, 1], scanlines_per_m: [40, 400], scanline_strength: [0, 1], glow: [0, 1], pixel_px: [1, 4],
+  });
+  const wireframe = clampAll(withDefaults(DEFAULT_LOOK.wireframe, r.wireframe), {
+    opacity: [0, 1], color_mix: [0, 1], sweep_every_s: [0, 30], sweep_height_m: [0.02, 0.6], sweep_speed_m_s: [0.2, 5], sweep_glow: [0, 1],
+  });
+  if (wireframe.sweep_direction !== 'up') wireframe.sweep_direction = 'down';
   return {
     v: 1,
     preset: typeof r.preset === 'string' ? r.preset.slice(0, 24) : 'custom',
@@ -88,7 +102,19 @@ export function normalize(raw) {
     shimmer,
     rain,
     materialize,
+    style,
+    wireframe,
   };
+}
+
+// Образ → эффекты. Одно место для AR и редактора: палитра и стиль, баги,
+// мерцание, дождь, сетка. glitchSettings — настройки оператора (не образа).
+export function applyLook(effects, look, glitchSettings, rainSignal = 1) {
+  effects.setStyle({ ...look.style, color: look.palette.color, color2: look.palette.color2 });
+  effects.setGlitch(glitchSettings, look.bugs.on);
+  effects.setShimmer(look.shimmer.on ? strip(look.shimmer) : null);
+  effects.setRain(look.rain.on ? strip(look.rain) : null, rainSignal);
+  effects.setWireframe(look.wireframe.on ? strip(look.wireframe) : null);
 }
 
 export function loadLook() {
@@ -149,6 +175,8 @@ export function surpriseLook(current) {
       sweep_every_s: pick([0, 2, 4, 7]), sweep_direction: r() < 0.5 ? 'down' : 'up', sweep_strength: 0.5 + r() * 0.5,
     },
     rain: { ...current.rain, on: r() < 0.45, intensity: 0.2 + r() * 0.8, speed_m_s: 2 + r() * 4, streak_m: 0.06 + r() * 0.25 },
+    style: { ...current.style, glow: 0.4 + r() * 0.6, scanlines_per_m: pick([120, 160, 220, 300]), scanline_strength: 0.3 + r() * 0.5 },
+    wireframe: { ...current.wireframe, on: r() < 0.4, opacity: 0.05 + r() * 0.12, color_mix: pick([0, 1, 0.5]), sweep_every_s: pick([2, 4, 6]) },
   });
 }
 

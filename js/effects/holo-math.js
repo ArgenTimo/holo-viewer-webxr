@@ -155,6 +155,14 @@ export const DEFAULT_SHIMMER = {
 };
 
 // Незнакомые поля отбрасываются, пропущенные берутся по умолчанию.
+// holo_style и holo_wireframe (решение 0033 holo-web): умолчания сервиса.
+export const DEFAULT_STYLE = {
+  color: '#63e6ff', color2: '#ff4fd8', tint: 0.6, scanlines_per_m: 160, scanline_strength: 0.5, glow: 0.6, pixel_px: 2,
+};
+export const DEFAULT_WIREFRAME = {
+  opacity: 0.1, color_mix: 0, sweep_every_s: 5, sweep_height_m: 0.15, sweep_speed_m_s: 0.8, sweep_glow: 0.8, sweep_direction: 'down',
+};
+
 export function withDefaults(defaults, value) {
   const out = { ...defaults };
   if (value && typeof value === 'object') {

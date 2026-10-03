@@ -1,12 +1,14 @@
-// Голо-эффекты на three.js — по контракту holo-web (/api-docs/mobile.html §8–11).
+// Голо-эффекты на three.js — по контракту holo-web (/api-docs/mobile.html §8–13).
 //
-// Один набор шейдерных вставок во все материалы модели: зоны глитча
-// (дорожки сервиса + касания с реальным миром), полоса мерцания, дождь,
-// мерцание/глиттер/свечение, материализация. Порядок в шейдере и формулы —
-// как у эталона сервиса; арифметика — js/effects/holo-math.js.
+// Одна голограмма в одном стиле (holo_style, решение 0033 holo-web): палитра,
+// сканлинии, свечение, пиксель. Мерцание показывает её чуть-чуть всегда; в
+// зоне глитча (дорожки сервиса + касания с реальным миром) поверхность
+// становится этой голограммой целиком и сбоит; сетка рисует рёбра модели
+// палитрой, по ней проходит полоса света. Все — через одни и те же функции
+// (HOLO), как у эталона сервиса; арифметика — js/effects/holo-math.js.
 import * as THREE from 'three';
 
-import { contactShown, glitchTimeline, glitterDensity, rainLevels, sweepAt } from './holo-math.js';
+import { DEFAULT_STYLE, contactShown, glitchTimeline, glitterDensity, rainLevels, sweepAt } from './holo-math.js';
 
 const MAX_VOLUMES = 24;
 
@@ -34,6 +36,30 @@ export function applyDefinitions(definitions) {
 }
 
 const f = (v, n = 4) => Number(v).toFixed(n);
+
+// Голограмма — одна для мерцания, глитча и сетки (mobile.html §12).
+const HOLO = /* glsl */ `
+uniform vec3 uGlitchColor;
+uniform vec3 uGlitchColor2;
+uniform float uStyleTint;
+uniform float uStyleScan;
+uniform float uStyleScanStrength;
+uniform float uStyleGlow;
+uniform float uStylePx;
+vec3 holoPalette(vec3 p) { return mix(uGlitchColor, uGlitchColor2, 0.5 + 0.5 * sin(p.y * 3.0 + uGlitchTime * 0.7)); }
+float holoScan(vec3 p) { return 0.5 + 0.5 * sin((p.y + uGlitchTime * 0.050) * uStyleScan * 6.2831); }
+float holoLine(vec3 p) { return floor((p.y + uGlitchTime * 0.050) * uStyleScan); }
+vec3 holoSurface(vec3 base, vec3 p, float amount) {
+  float light = dot(base, vec3(0.299, 0.587, 0.114));
+  vec3 holo = holoPalette(p) * (0.45 + 0.9 * light);
+  vec3 c = mix(base, mix(base, holo, uStyleTint), amount);
+  return c * (1.0 - amount * uStyleScanStrength * 0.7 * (1.0 - holoScan(p)));
+}
+float holoFresnel(vec3 p) {
+  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+  return pow(1.0 - abs(dot(n, normalize(cameraPosition - p))), 3.0);
+}
+`;
 
 function shaders() {
   const R = P.rain, S = P.shimmer;
@@ -75,8 +101,7 @@ float glitchMask(vec3 world) {
 }
 `;
   const FRAG_UNIFORMS = /* glsl */ `
-uniform vec3 uGlitchColor;
-uniform vec3 uGlitchColor2;
+${HOLO}
 uniform float uGlitchOpacity;
 uniform float uGlitchBlock;
 uniform float uGlitchDropout;
@@ -127,49 +152,20 @@ float rainStreak(vec3 p, float seed, float cell, float speed, float tail, float 
 {
   // Ещё не собравшаяся часть модели не рисуется.
   if (uRevealOn > 0.5 && vGlitchWorld.y > uRevealY) discard;
-  float gm = glitchMask(vGlitchWorld);
-  if (gm > 0.001) {
-    float look = smoothstep(0.0, 0.35, gm);
-    float tick = floor(uGlitchTime * uGlitchFlicker);
-    float band = floor(gl_FragCoord.y / (uGlitchBlock * 1.5));
-    float lines = uGlitchStyle > 1.5 ? step(0.5, glitchHash(vec2(band, floor(tick * 0.5)))) : uGlitchStyle;
-    vec2 square = floor(gl_FragCoord.xy / uGlitchBlock);
-    vec2 segment = vec2(floor(gl_FragCoord.x / (uGlitchBlock * 18.0) + glitchHash(vec2(band, tick)) * 9.0), band);
-    vec2 px = mix(square, segment, lines);
-    vec2 tear = floor(gl_FragCoord.xy / (uGlitchBlock * 4.0));
-    float dropped = look * max(uGlitchDropout, 1.0 - uGlitchOpacity);
-    if (glitchHash(px + tick * 7.3) < dropped * 0.3) discard;
-    if (glitchHash(tear + tick * 1.9) < dropped * 0.12) discard;
-    vec3 base = gl_FragColor.rgb;
-    vec3 crushed = floor(base * 4.0 + 0.5) / 4.0;
-    float shift = (glitchHash(vec2(band, tick)) - 0.5) * (1.4 + 1.2 * lines) * look;
-    crushed = vec3(crushed.r * (1.0 + shift), crushed.g * (1.0 - 0.3 * shift), crushed.b * (1.0 - shift));
-    crushed *= 0.5 + glitchHash(px * 1.31 + tick);
-    float scan = 0.7 + 0.3 * sin(vGlitchWorld.y * uGlitchScan * 6.2831 - uGlitchTime * 12.0);
-    crushed *= scan;
-    vec3 holo = glitchHash(px * 2.17 + tick * 5.1) < 0.5 ? uGlitchColor : uGlitchColor2;
-    float share = 0.12 + 0.18 * look;
-    vec3 result = glitchHash(px * 0.73 + tick * 2.3) < share ? mix(crushed, holo * (0.9 + 0.7 * scan), 0.75) : crushed;
-    result = mix(result, uGlitchColor, 0.15 * look);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, result, look);
-  }
 }
+// Поверхность как её рисует файл — до всякой голограммы.
+vec3 holoBase = gl_FragColor.rgb;
 {
+  // Мерцание: немного голограммы всегда, свечение по контуру, глиттер.
   if (uShimOn > 0.5) {
     vec3 p = vGlitchWorld;
-    vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-    vec3 toEye = normalize(cameraPosition - p);
-    float fresnel = pow(1.0 - abs(dot(n, toEye)), 3.0);
-    vec3 c = gl_FragColor.rgb;
-    c = mix(c, c * vec3(0.85, 1.05, 1.15) + uGlitchColor * 0.06, uShimHologram * 0.6);
-    float scan = 0.5 + 0.5 * sin((p.y + uGlitchTime * ${f(S.scan_speed_m_s, 3)}) * ${f(S.scanlines_per_m, 1)} * 6.2831);
-    c *= 1.0 - uShimHologram * 0.18 * (1.0 - scan);
+    float fresnel = holoFresnel(p);
+    vec3 c = holoSurface(gl_FragColor.rgb, p, uShimHologram * 0.6);
     float flutter = glitchHash(vec2(floor(uGlitchTime * 24.0), 3.3));
     float dip = step(0.97, glitchHash(vec2(floor(uGlitchTime * 6.0), 9.1)));
     c *= 1.0 - uShimFlicker * (0.06 * flutter + 0.25 * dip);
-    vec3 rimColor = mix(uGlitchColor, uGlitchColor2, 0.5 + 0.5 * sin(p.y * 3.0 + uGlitchTime * 0.7));
-    c += rimColor * uShimRim * fresnel * 0.7;
-    vec2 cell = floor(gl_FragCoord.xy / uShimGlitterPx);
+    c += holoPalette(p) * uShimRim * fresnel * (0.35 + 0.65 * uStyleGlow);
+    vec2 cell = floor(gl_FragCoord.xy / uStylePx);
     float t = uGlitchTime * ${f(S.glitter_rate_hz, 2)} + glitchHash(cell * 0.53) * 23.0;
     float slot = floor(t);
     float age = fract(t) / ${f(S.glitter_rate_hz * S.glitter_life_s, 3)};
@@ -177,9 +173,35 @@ float rainStreak(vec3 p, float seed, float cell, float speed, float tail, float 
       float twinkle = sin(age * 3.14159);
       float pick = glitchHash(cell + slot);
       vec3 spark = pick < 0.5 ? vec3(1.0) : (pick < 0.75 ? uGlitchColor : uGlitchColor2);
-      c = mix(c, spark * 1.5, twinkle * 0.9);
+      c = mix(c, spark * (1.1 + 0.6 * uStyleGlow), twinkle * 0.9);
     }
     gl_FragColor.rgb = c;
+  }
+}
+{
+  // Глитч: та же голограмма, целиком, сбоящая — строки вырываются целиком,
+  // пиксели выпадают, мерцает, вспыхивают пиксели палитры.
+  float gm = glitchMask(vGlitchWorld);
+  if (gm > 0.001) {
+    float look = smoothstep(0.0, 0.35, gm);
+    vec3 p = vGlitchWorld;
+    float tick = floor(uGlitchTime * uGlitchFlicker);
+    float block = max(uStylePx, uGlitchBlock);
+    float band = floor(gl_FragCoord.y / (block * 1.5));
+    float lines = uGlitchStyle > 1.5 ? step(0.5, glitchHash(vec2(band, floor(tick * 0.5)))) : uGlitchStyle;
+    vec2 square = floor(gl_FragCoord.xy / block);
+    vec2 segment = vec2(floor(gl_FragCoord.x / (block * 18.0) + glitchHash(vec2(band, tick)) * 9.0), band);
+    vec2 px = mix(square, segment, lines);
+    float dropped = look * max(uGlitchDropout, 1.0 - uGlitchOpacity);
+    if (rareHash(vec2(holoLine(p), tick)) < dropped * 0.45) discard;
+    if (glitchHash(px + tick * 7.3) < dropped * 0.3) discard;
+    vec3 c = holoSurface(holoBase, p, 1.0);
+    c *= 0.85 + 0.3 * glitchHash(px * 1.31 + tick);
+    c *= 0.8 + 0.4 * glitchHash(vec2(tick, 5.1));
+    vec3 pixel = glitchHash(px * 2.17 + tick * 5.1) < 0.5 ? uGlitchColor : uGlitchColor2;
+    if (glitchHash(px * 0.73 + tick * 2.3) < 0.05 + 0.1 * look) c = mix(c, pixel * (1.0 + 0.8 * uStyleGlow), 0.8);
+    c += holoPalette(p) * holoFresnel(p) * uStyleGlow * 0.8;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, c, look);
   }
 }
 {
@@ -240,6 +262,43 @@ function createUniforms() {
     uShimGlitter: { value: 0 }, uShimGlitterPx: { value: 1 },
     uShimSweepY: { value: -1e5 }, uShimSweepH: { value: 0.08 }, uShimSweepStrength: { value: 0 },
     uRevealOn: { value: 0 }, uRevealY: { value: 0 },
+    uStyleTint: { value: DEFAULT_STYLE.tint }, uStyleScan: { value: DEFAULT_STYLE.scanlines_per_m },
+    uStyleScanStrength: { value: DEFAULT_STYLE.scanline_strength }, uStyleGlow: { value: DEFAULT_STYLE.glow },
+    uStylePx: { value: DEFAULT_STYLE.pixel_px },
+    uWireOpacity: { value: 0 }, uWireMix: { value: 0 }, uWireSweepY: { value: -1e5 }, uWireSweepH: { value: 0.15 }, uWireGlow: { value: 0 },
+  };
+}
+
+// Сетка (mobile.html §13): рёбра цветом палитры, слабо, вдоль сканлиний; полоса
+// света их подсвечивает, не глитчит. В зоне глитча рёбра распадаются вместе с ним.
+function wireShaders(COMMON) {
+  return {
+    vertex: `#include <project_vertex>
+vGlitchWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+gl_Position.z -= 0.0006 * gl_Position.w;
+`,
+    fragmentHead: `${COMMON}
+${HOLO}
+uniform float uWireOpacity;
+uniform float uWireMix;
+uniform float uWireSweepY;
+uniform float uWireSweepH;
+uniform float uWireGlow;`,
+    fragment: `#include <dithering_fragment>
+{
+  if (uRevealOn > 0.5 && vGlitchWorld.y > uRevealY) discard;
+  vec3 p = vGlitchWorld;
+  float bandHalf = uWireSweepH * 0.5;
+  float lit = (1.0 - smoothstep(bandHalf * 0.4, bandHalf, abs(p.y - uWireSweepY))) * uWireGlow;
+  float gm = glitchMask(p);
+  float tick = floor(uGlitchTime * 14.0);
+  if (gm > 0.05 && glitchHash(floor(gl_FragCoord.xy / max(uStylePx, 2.0)) + tick) < gm * 0.6) discard;
+  vec3 color = mix(uGlitchColor, uGlitchColor2, uWireMix);
+  float alpha = uWireOpacity * (0.55 + 0.45 * holoScan(p)) + lit * 0.5;
+  if (alpha < 0.004) discard;
+  gl_FragColor = vec4(color * (1.0 + lit * (1.0 + uStyleGlow)) + vec3(lit * 0.35 * uStyleGlow), clamp(alpha, 0.0, 1.0));
+}
+`,
   };
 }
 
@@ -259,9 +318,12 @@ export class HoloEffects {
     this.reveal = null;          // { start, duration }
     this.originals = new Map();
     this.depthPass = [];
+    this.wires = [];
+    this.wireframe = null;
     this.point = new THREE.Vector3();
     this.refreshBounds();
     const { COMMON, FRAG_UNIFORMS, VERTEX, FRAGMENT } = shaders();
+    this.common = COMMON;
     const patched = new Set();
     root.traverse((o) => {
       if (!o.isMesh || !o.material) return;
@@ -279,7 +341,7 @@ export class HoloEffects {
             .replace('#include <common>', `#include <common>\n${COMMON}\n${FRAG_UNIFORMS}`)
             .replace('#include <dithering_fragment>', FRAGMENT);
         };
-        m.customProgramCacheKey = () => 'holo-effects-1';
+        m.customProgramCacheKey = () => 'holo-effects-2';
         m.needsUpdate = true;
       }
     });
@@ -297,6 +359,65 @@ export class HoloEffects {
   setPalette(color, color2) {
     this.uniforms.uGlitchColor.value.set(color);
     this.uniforms.uGlitchColor2.value.set(color2);
+  }
+
+  // Вид всех эффектов (holo_style, решение 0033): палитра, сканлинии, свечение, пиксель.
+  setStyle(style) {
+    const u = this.uniforms, s = { ...DEFAULT_STYLE, ...(style || {}) };
+    this.setPalette(s.color, s.color2);
+    u.uStyleTint.value = s.tint;
+    u.uStyleScan.value = s.scanlines_per_m;
+    u.uStyleScanStrength.value = s.scanline_strength;
+    u.uStyleGlow.value = s.glow;
+    u.uStylePx.value = s.pixel_px;
+  }
+
+  // Сетка (holo_wireframe) или null.
+  setWireframe(settings) {
+    this.wireframe = settings || null;
+    const u = this.uniforms;
+    if (settings && !this.wires.length) this.buildWires();
+    for (const w of this.wires) w.visible = Boolean(settings);
+    u.uWireOpacity.value = settings?.opacity ?? 0;
+    u.uWireMix.value = settings?.color_mix ?? 0;
+    u.uWireSweepH.value = settings?.sweep_height_m ?? 0.15;
+    u.uWireGlow.value = settings?.sweep_glow ?? 0;
+    if (!settings) u.uWireSweepY.value = -1e5;
+  }
+
+  buildWires() {
+    const { vertex, fragmentHead, fragment } = wireShaders(this.common);
+    const material = new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, depthWrite: false });
+    const uniforms = this.uniforms;
+    const common = this.common;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${common}`)
+        .replace('#include <project_vertex>', vertex);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${fragmentHead}`)
+        .replace('#include <dithering_fragment>', fragment);
+    };
+    material.customProgramCacheKey = () => 'holo-wire-1';
+    const meshes = [];
+    this.root.traverse((o) => { if (o.isMesh && o.name !== 'holo-depth' && o.name !== 'holo-wire') meshes.push(o); });
+    for (const mesh of meshes) {
+      let wire;
+      if (mesh.isSkinnedMesh) {
+        wire = new THREE.SkinnedMesh(mesh.geometry, material);
+        wire.bind(mesh.skeleton, mesh.bindMatrix);
+        wire.bindMode = mesh.bindMode;
+      } else {
+        wire = new THREE.Mesh(mesh.geometry, material);
+      }
+      if (mesh.morphTargetInfluences) wire.morphTargetInfluences = mesh.morphTargetInfluences;
+      wire.name = 'holo-wire';
+      wire.renderOrder = 3;
+      wire.frustumCulled = false;
+      mesh.add(wire);
+      this.wires.push(wire);
+    }
   }
 
   // Голо-глитч по багам анимации: настройки оператора и видимость (иконка в AR).
@@ -368,6 +489,7 @@ export class HoloEffects {
       else u.uRevealY.value = this.bottom - 0.05 + (this.top - this.bottom + 0.2) * (1 - (1 - k) * (1 - k));
     }
     if (this.shimmer) u.uShimSweepY.value = sweepAt(elapsed, this.shimmer, this.top, this.bottom) ?? -1e5;
+    if (this.wireframe) u.uWireSweepY.value = sweepAt(elapsed, this.wireframe, this.top, this.bottom) ?? -1e5;
 
     let count = 0;
     const track = this.track;
@@ -426,7 +548,7 @@ export class HoloEffects {
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
     const meshes = [];
-    this.root.traverse((o) => { if (o.isMesh && o.name !== 'holo-depth') meshes.push(o); });
+    this.root.traverse((o) => { if (o.isMesh && o.name !== 'holo-depth' && o.name !== 'holo-wire') meshes.push(o); });
     for (const mesh of meshes) {
       let depth;
       if (mesh.isSkinnedMesh) {

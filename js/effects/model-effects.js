@@ -4,7 +4,7 @@
 // и точки касания модели (effects[].contact_points) — их здесь только
 // скачиваем, по URL из каталога, как есть. Приложение считает само: дождь,
 // мерцание, касание в реальном времени — из настроек.
-import { DEFAULT_GLITCH, DEFAULT_RAIN, DEFAULT_SHIMMER, withDefaults } from './holo-math.js';
+import { DEFAULT_GLITCH, DEFAULT_RAIN, DEFAULT_SHIMMER, DEFAULT_STYLE, DEFAULT_WIREFRAME, withDefaults } from './holo-math.js';
 import { normalize } from './look.js';
 
 export function modelEffects(model) {
@@ -41,10 +41,15 @@ export function modelEffects(model) {
 
     // «Авторский» образ: как оператор настроил дождь и мерцание этой модели.
     authorLook() {
-      const shimmer = byId.holo_shimmer, rain = byId.holo_rain;
-      if (!shimmer && !rain) return null;
+      const shimmer = byId.holo_shimmer, rain = byId.holo_rain, wire = byId.holo_wireframe;
+      if (!shimmer && !rain && !wire && !byId.holo_style) return null;
+      // Стиль модели — палитра и манера всех эффектов (holo_style, решение 0033).
+      const style = withDefaults(DEFAULT_STYLE, byId.holo_style?.settings);
       return normalize({
         preset: 'author',
+        palette: { color: style.color, color2: style.color2 },
+        style,
+        wireframe: wire ? { on: true, ...withDefaults(DEFAULT_WIREFRAME, wire.settings) } : { on: false },
         shimmer: shimmer ? { on: true, ...withDefaults(DEFAULT_SHIMMER, shimmer.settings) } : { on: false },
         rain: rain ? { on: true, ...withDefaults(DEFAULT_RAIN, rain.settings) } : { on: false },
         contact: { on: glitch?.settings?.contact !== false, margin_m: glitch?.settings?.contact_margin_m ?? 0.01 },

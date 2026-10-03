@@ -18,7 +18,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { ContactSensor, contactGlitch, realWorldDistance } from './effects/contact.js';
 import { HoloEffects, applyDefinitions } from './effects/holo-effects.js';
-import { strip } from './effects/look.js';
+import { applyLook as applyLookTo } from './effects/look.js';
 
 const FADE_S = 0.25;
 
@@ -33,6 +33,7 @@ const FX_ICONS = [
   ['contact', 'Касание предметов', '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 6-6 6s-5-2-6.5-5L3 11a1.5 1.5 0 0 1 2.5-1.5L8 13"/>'],
   ['shimmer', 'Мерцание', '<path d="M12 2l1.8 5.5L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.5z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'],
   ['rain', 'Дождь', '<path d="M7 3l-2 5M12 3l-2 5M17 3l-2 5M9 12l-2 5M14 12l-2 5M19 12l-2 5"/>'],
+  ['wireframe', 'Сетка', '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 2v20M3 7l18 10M21 7L3 17"/>'],
   ['materialize', 'Появление', '<path d="M4 20h16M6 16h12M8 12h8M10 8h4M11.5 4h1"/>'],
 ];
 
@@ -122,10 +123,7 @@ export async function start(opts) {
 
   function applyLook() {
     if (!effects || !look) return;
-    effects.setPalette(look.palette.color, look.palette.color2);
-    effects.setGlitch(fx.model.glitchSettings, look.bugs.on);
-    effects.setShimmer(look.shimmer.on ? strip(look.shimmer) : null);
-    effects.setRain(look.rain.on ? strip(look.rain) : null, 1);
+    applyLookTo(effects, look, fx.model.glitchSettings);
     renderFxIcons();
   }
 
@@ -184,9 +182,8 @@ export async function start(opts) {
         setNote('Проверенных анимаций для этой модели пока нет.');
       }
       if (fx) {
-        const palette = applyDefinitions(fx.definitions);
+        applyDefinitions(fx.definitions);
         effects = new HoloEffects(gltfScene);
-        effects.setPalette(palette.color, palette.color2);
         applyLook();
         fx.model.contactPoints().then((set) => {
           if (!set || ended) return;

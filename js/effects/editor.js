@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { HoloEffects, applyDefinitions } from './holo-effects.js';
-import { PRESETS, lookHash, normalize, presetLook, strip, surpriseLook } from './look.js';
+import { PRESETS, applyLook, lookHash, normalize, presetLook, surpriseLook } from './look.js';
 
 const PAIRS = [
   ['#63e6ff', '#ff4fd8'], ['#3dff7a', '#b7ff3d'], ['#ff3df2', '#3de1ff'], ['#ffd36b', '#ff8a3d'],
@@ -19,11 +19,25 @@ const SHIMMER = [
   ['flicker', 'Мерцание', 0, 1, 0.05, pct],
   ['opacity', 'Непрозрачность', 0.1, 1, 0.05, pct],
   ['glitter', 'Глиттер', 0, 1, 0.01, (v) => (v === 0 ? 'нет' : v < 0.2 ? `${pct(v)} · единичные` : pct(v))],
-  ['glitter_px', 'Размер искры', 1, 3, 1, (v) => `${v} px`],
   ['sweep_every_s', 'Полоса: как часто', 0, 30, 0.5, (v) => (v === 0 ? 'никогда' : `~${v} с`)],
   ['sweep_height_m', 'Полоса: высота', 0.01, 0.4, 0.01, (v) => `${Math.round(v * 100)} см`],
   ['sweep_speed_m_s', 'Полоса: скорость', 0.2, 5, 0.1, (v) => `${v.toFixed(1)} м/с`],
   ['sweep_strength', 'Полоса: сила', 0, 1, 0.05, pct],
+];
+const STYLE = [
+  ['tint', 'Окраска поверхности', 0, 1, 0.05, pct],
+  ['scanlines_per_m', 'Частота сканлиний', 40, 400, 10, (v) => `${v}/м`],
+  ['scanline_strength', 'Глубина сканлиний', 0, 1, 0.05, pct],
+  ['glow', 'Свечение', 0, 1, 0.05, pct],
+  ['pixel_px', 'Пиксель голограммы', 1, 4, 1, (v) => `${v} px`],
+];
+const WIRE = [
+  ['opacity', 'Видимость сетки', 0, 0.5, 0.01, (v) => (v === 0 ? 'только в полосе' : pct(v))],
+  ['color_mix', 'Цвет', 0, 1, 0.05, (v) => (v === 0 ? 'основной' : v === 1 ? 'второй' : pct(v))],
+  ['sweep_every_s', 'Полоса: как часто', 0, 30, 0.5, (v) => (v === 0 ? 'никогда' : `~${v} с`)],
+  ['sweep_height_m', 'Полоса: высота', 0.02, 0.6, 0.01, (v) => `${Math.round(v * 100)} см`],
+  ['sweep_speed_m_s', 'Полоса: скорость', 0.2, 5, 0.1, (v) => `${v.toFixed(1)} м/с`],
+  ['sweep_glow', 'Полоса: яркость', 0, 1, 0.05, pct],
 ];
 const RAIN = [
   ['intensity', 'Интенсивность', 0, 1, 0.01, (v) => `${pct(v)} · ${v < 0.1 ? 'пара капель' : v < 0.35 ? 'морось' : v < 0.6 ? 'дождь' : v < 0.85 ? 'сильный' : 'ливень'}`],
@@ -120,10 +134,9 @@ export function open(opts) {
       dist = modelHeight * 1.9;
       clips = g.animations;
       playlist = (m.playlist || []).filter((p) => clips[p.index]);
-      const palette = applyDefinitions(opts.definitions);
+      applyDefinitions(opts.definitions);
       effects = new HoloEffects(model);
       effects.refreshBounds();
-      effects.setPalette(palette.color, palette.color2);
       apply();
       effects.materialize(timer.getElapsed(), look.materialize.duration_s);
       if (playlist.length) {
@@ -182,12 +195,7 @@ export function open(opts) {
   // --- Применить образ ------------------------------------------------------------
   let saveTimer = 0;
   function apply() {
-    if (effects) {
-      effects.setPalette(look.palette.color, look.palette.color2);
-      effects.setGlitch(opts.effects.glitchSettings, look.bugs.on);
-      effects.setShimmer(look.shimmer.on ? strip(look.shimmer) : null);
-      effects.setRain(look.rain.on ? strip(look.rain) : null, 1);
-    }
+    if (effects) applyLook(effects, look, opts.effects.glitchSettings);
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => opts.onLook(look), 250);
   }
@@ -199,7 +207,7 @@ export function open(opts) {
 
   // --- Вкладки --------------------------------------------------------------------
   const TABS = [
-    ['looks', 'Образы'], ['palette', 'Палитра'], ['shimmer', 'Мерцание'], ['rain', 'Дождь'],
+    ['looks', 'Образы'], ['palette', 'Стиль'], ['shimmer', 'Мерцание'], ['wireframe', 'Сетка'], ['rain', 'Дождь'],
     ['appear', 'Появление'], ['contact', 'Касание'], ['bugs', 'Баги'],
   ];
   let currentTab = 'looks';
@@ -292,6 +300,22 @@ export function open(opts) {
         row.appendChild(input);
         body.appendChild(row);
       });
+      body.appendChild(el('p', 'muted fx-hint', 'Один вид на все эффекты: мерцание, глитч на багах и касаниях, дождь и сетка рисуются этой палитрой и этими сканлиниями.'));
+      body.appendChild(sliders('style', STYLE));
+    }
+    if (id === 'wireframe') {
+      body.appendChild(toggle('Сетка включена', look.wireframe.on, (on) => change({ ...look, preset: 'custom', wireframe: { ...look.wireframe, on } }),
+        'Полигональная сетка модели цветом палитры; по ней проходит полоса света — подсвечивает, не глитчит.'));
+      const dir = el('div', 'fx-seg');
+      [['down', 'Полоса ↓'], ['up', 'Полоса ↑']].forEach(([v, label]) => {
+        const b = el('button', '', label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(look.wireframe.sweep_direction === v));
+        b.addEventListener('click', () => change({ ...look, preset: 'custom', wireframe: { ...look.wireframe, sweep_direction: v } }, true));
+        dir.appendChild(b);
+      });
+      body.appendChild(dir);
+      body.appendChild(sliders('wireframe', WIRE));
     }
     if (id === 'shimmer') {
       body.appendChild(toggle('Мерцание включено', look.shimmer.on, (on) => change({ ...look, preset: 'custom', shimmer: { ...look.shimmer, on } })));
