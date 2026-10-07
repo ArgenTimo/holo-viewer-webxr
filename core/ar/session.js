@@ -24,7 +24,8 @@ const FADE_S = 0.25;
 //   model: Promise<{ buffer, playlist: [{ index, name, animation_id, clip }], defaultIndex }>,
 //   presets: [effect preset], active: [ids] — включены при старте,
 //   holo: { model: modelEffects(), definitions } | null,
-//   onActiveChange(ids), onStart(), onEnd(), onEngine(engine)
+//   onActiveChange(ids), onStart(), onEnd(), onEngine(engine),
+//   autoPlace — поставить модель самой, как только найден пол (студия)
 // }
 // Вызывать прямо из обработчика нажатия: requestSession требует жеста пользователя.
 // Возвращает управление сессией: { end(), setPresets(list), setActive(ids), engine }.
@@ -189,7 +190,8 @@ export async function start(opts) {
   ui.root.addEventListener('beforexrselect', onBeforeSelect);
 
   const camPos = new THREE.Vector3();
-  session.addEventListener('select', () => {
+  session.addEventListener('select', place);
+  function place() {
     if (!reticle.visible || !gltfScene) return;
     anchor.position.setFromMatrixPosition(reticle.matrix);
     renderer.xr.getCamera().getWorldPosition(camPos);
@@ -205,7 +207,7 @@ export async function start(opts) {
       if (playlist.length && !current) play(defaultIndex >= 0 ? defaultIndex : playlist[0].index);
     }
     ui.setHint('Коснитесь пола, чтобы переставить');
-  });
+  }
 
   ui.rotate.onclick = () => {
     anchor.rotation.y += Math.PI / 4;
@@ -226,6 +228,7 @@ export async function start(opts) {
         if (!reticle.visible && gltfScene && !placed) ui.setHint('Коснитесь экрана, чтобы поставить модель');
         reticle.visible = true;
         reticle.matrix.fromArray(pose.transform.matrix);
+        if (opts.autoPlace && !placed && gltfScene && engine) place();
       } else {
         reticle.visible = false;
       }
