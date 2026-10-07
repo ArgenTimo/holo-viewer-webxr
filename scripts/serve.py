@@ -53,7 +53,7 @@ def studio_token(project):
     }) + '.'
 
 
-def make_handler(mode, api, fn):
+def make_handler(mode, api, fn, port):
     class Handler(http.server.SimpleHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
 
@@ -94,7 +94,25 @@ def make_handler(mode, api, fn):
                 return os.path.join(root, '.denied-nonexistent')
             return real
 
+        # Студия подписывает запросы к holo-web сама, поэтому принимает их только
+        # от себя: Host — этот компьютер (защита от DNS rebinding), а запись —
+        # только со своей страницы (Origin), чтобы чужой сайт в браузере не мог
+        # отправить запрос от имени студии (CSRF).
+        def allowed(self, write):
+            if mode != 'studio':
+                return True
+            host = (self.headers.get('Host') or '').lower()
+            if host not in ('127.0.0.1:%d' % port, 'localhost:%d' % port):
+                return False
+            if write:
+                origin = self.headers.get('Origin')
+                if origin is None or origin.lower() not in ('http://127.0.0.1:%d' % port, 'http://localhost:%d' % port):
+                    return False
+            return True
+
         def handle_any(self, method):
+            if not self.allowed(False):
+                return self.send_error(403, 'Forbidden')
             r = self.route()
             if r[0] == 'proxy':
                 return self.proxy(method, *r[1:])
@@ -119,12 +137,15 @@ def make_handler(mode, api, fn):
             self.handle_any('HEAD')
 
         def do_POST(self):
+            if not self.allowed(True):
+                return self.send_error(403, 'Forbidden')
             r = self.route()
             if r[0] == 'proxy' and mode == 'studio':
                 return self.proxy('POST', *r[1:])
             self.send_error(405)
 
         def do_OPTIONS(self):
+            # Без CORS-заголовков: чужим страницам кросс-доменные запросы не разрешаются.
             self.send_response(204)
             self.send_header('Content-Length', '0')
             self.end_headers()
@@ -210,7 +231,7 @@ def main():
     port = a.port or (8090 if a.mode == 'demo' else 8091)
     http.server.ThreadingHTTPServer.allow_reuse_address = True
     http.server.ThreadingHTTPServer.daemon_threads = True
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), make_handler(a.mode, a.api, a.fn))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), make_handler(a.mode, a.api, a.fn, port))
     print('[%s] http://127.0.0.1:%d  (API: %s)' % (a.mode, port, a.api), flush=True)
     try:
         server.serve_forever()
