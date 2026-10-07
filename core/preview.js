@@ -62,7 +62,7 @@ export class Preview {
     key.shadow.radius = 4;
     this.scene.add(key);
     this.key = key;
-    const rim = new THREE.DirectionalLight(0x9fdcff, 1.2);
+    const rim = new THREE.DirectionalLight(0xc4a8ff, 1.2);
     rim.position.set(-2, 2.5, -2.5);
     this.scene.add(rim);
 

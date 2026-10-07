@@ -46,9 +46,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* --- Библиотека --------------------------------------------------------- */
 .lib { border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.auth form { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.who { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; padding: 4px 2px; }
-.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { color: var(--muted); font-size: 12px; margin: 0; }
 .error { color: var(--danger); font-size: 12px; margin: 0; }
 .btn-new { width: 100%; border-style: dashed; }

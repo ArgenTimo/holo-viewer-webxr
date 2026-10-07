@@ -13,17 +13,21 @@
 (…/api/v1/files/…) переписываются на адрес, с которого пришёл запрос, — так
 демо работает по одной ссылке и не зависит от адреса туннеля holo-web.
 
-Студия дополнительно проксирует эмуляторы holo-web — вход (/__auth → :9099) и
-функции (/__fn → :5001): страница студии говорит с ними со своего адреса,
-без CORS.
+Студия дополнительно проксирует функции holo-web (/__fn → эмулятор :5001) и
+сама подписывает запросы локальным пользователем «studio-local»: студия —
+внутренний инструмент, входа в ней нет. Работает только с эмуляторами: они не
+проверяют подпись токена (skipTokenVerification), а боевой holo-web такой
+токен не примет.
 """
 import argparse
+import base64
 import http.client
 import http.server
 import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -37,7 +41,19 @@ DEMO_DIRS = ('demo', 'core', 'vendor')
 DENY_PARTS = {'.git', '.share'}
 
 
-def make_handler(mode, api, auth, fn):
+def studio_token(project):
+    """Неподписанный ID-токен для эмулятора функций (см. описание модуля)."""
+    enc = lambda o: base64.urlsafe_b64encode(json.dumps(o, separators=(',', ':')).encode()).rstrip(b'=').decode()
+    now = int(time.time())
+    return enc({'alg': 'none', 'typ': 'JWT'}) + '.' + enc({
+        'iss': 'https://securetoken.google.com/' + project, 'aud': project,
+        'auth_time': now, 'iat': now, 'exp': now + 3600,
+        'sub': 'studio-local', 'user_id': 'studio-local', 'email': 'studio@holo.local',
+        'firebase': {'identities': {}, 'sign_in_provider': 'custom'},
+    }) + '.'
+
+
+def make_handler(mode, api, fn):
     class Handler(http.server.SimpleHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
 
@@ -58,8 +74,6 @@ def make_handler(mode, api, auth, fn):
             query = urlsplit(self.path).query
             if path.startswith('/api/v1/') or path == '/api/v1':
                 return ('proxy', api, path, True)
-            if mode == 'studio' and path.startswith('/__auth/'):
-                return ('proxy', auth, path[len('/__auth'):], False)
             if mode == 'studio' and path.startswith('/__fn/'):
                 return ('proxy', fn, path[len('/__fn'):], False)
             home = '/demo/' if mode == 'demo' else '/studio/'
@@ -125,7 +139,10 @@ def make_handler(mode, api, auth, fn):
             if method == 'POST':
                 length = int(self.headers.get('Content-Length') or 0)
                 body = self.rfile.read(length) if length else b''
-            headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ('origin', 'referer', 'cookie')}
+            headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ('origin', 'referer', 'cookie', 'authorization')}
+            if mode == 'studio' and upstream == fn:
+                project = path.strip('/').split('/')[0] or 'demo-holo-web'
+                headers['Authorization'] = 'Bearer ' + studio_token(project)
             conn_cls = http.client.HTTPSConnection if u.scheme == 'https' else http.client.HTTPConnection
             try:
                 conn = conn_cls(u.hostname, u.port, timeout=60)
@@ -188,13 +205,12 @@ def main():
     ap.add_argument('mode', choices=['demo', 'studio'])
     ap.add_argument('--port', type=int)
     ap.add_argument('--api', default='http://127.0.0.1:5000', help='holo-web: Hosting стенда (по умолчанию :5000)')
-    ap.add_argument('--auth', default='http://127.0.0.1:9099', help='эмулятор входа holo-web (только студия)')
     ap.add_argument('--fn', default='http://127.0.0.1:5001', help='эмулятор функций holo-web (только студия)')
     a = ap.parse_args()
     port = a.port or (8090 if a.mode == 'demo' else 8091)
     http.server.ThreadingHTTPServer.allow_reuse_address = True
     http.server.ThreadingHTTPServer.daemon_threads = True
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), make_handler(a.mode, a.api, a.auth, a.fn))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), make_handler(a.mode, a.api, a.fn))
     print('[%s] http://127.0.0.1:%d  (API: %s)' % (a.mode, port, a.api), flush=True)
     try:
         server.serve_forever()

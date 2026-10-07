@@ -77,7 +77,7 @@ export async function start(opts) {
 
   const reticle = new THREE.Mesh(
     new THREE.RingGeometry(0.09, 0.115, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x63e6ff, transparent: true, opacity: 0.9 })
+    new THREE.MeshBasicMaterial({ color: 0xa77bff, transparent: true, opacity: 0.95 })
   );
   reticle.matrixAutoUpdate = false;
   reticle.visible = false;

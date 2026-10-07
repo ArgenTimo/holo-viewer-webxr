@@ -179,22 +179,13 @@ function renderLibrary() {
   $('list-saved').replaceChildren(...rest.map((p) => libItem(p, { saved: true })));
   $('list-templates').replaceChildren(...BUILTIN_PRESETS.map((p) => libItem(p, { saved: false })));
   $('list-ui-empty').hidden = ui.length > 0;
-  $('list-saved-empty').hidden = rest.length > 0 || !Holo.signedIn();
+  $('list-saved-empty').hidden = rest.length > 0;
   $('list-saved-empty').textContent = 'Здесь появятся эффекты, сохранённые в holo-web.';
-}
-
-function renderAuth() {
-  const who = Holo.signedIn();
-  $('login-form').hidden = Boolean(who);
-  $('who').hidden = !who;
-  $('who-email').textContent = who || '';
-  $('save-btn').disabled = !state.doc;
-  $('save-btn').title = who ? '' : 'Сначала войдите под оператором holo-web';
 }
 
 function renderAll() {
   renderLibrary();
-  renderAuth();
+  $('save-btn').disabled = !state.doc;
   if (state.doc) {
     const editorHooks = { ...hooks };
     if (state.doc.id) editorHooks.remove = removeCurrent;
@@ -206,7 +197,6 @@ function renderAll() {
 // --- holo-web ------------------------------------------------------------------------------
 
 async function refreshSaved() {
-  if (!Holo.signedIn()) { state.saved = []; renderAll(); return; }
   try {
     state.saved = await Holo.listPresets();
   } catch (e) {
@@ -219,7 +209,6 @@ async function refreshSaved() {
 
 async function saveCurrent() {
   if (!state.doc) return;
-  if (!Holo.signedIn()) { $('login-email').focus(); status('Войдите, чтобы сохранить', 'err'); return; }
   if (!state.doc.name.trim()) { $('ed-name').focus(); status('Дайте эффекту название', 'err'); return; }
   $('save-btn').disabled = true;
   status('Сохраняю…');
@@ -274,19 +263,6 @@ function moveInUi(id, d) {
   pushUi(list);
 }
 
-$('login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('login-error').hidden = true;
-  try {
-    await Holo.signIn($('login-email').value.trim(), $('login-password').value);
-    $('login-password').value = '';
-    await refreshSaved();
-  } catch (err) {
-    $('login-error').textContent = err.message;
-    $('login-error').hidden = false;
-  }
-});
-$('logout').addEventListener('click', () => { Holo.signOut(); refreshSaved(); });
 $('save-btn').addEventListener('click', saveCurrent);
 $('new-btn').addEventListener('click', () => {
   const d = { key: 'draft', name: 'Новый эффект', icon: 'sparkle', definition: { trigger: 'always', duration_s: 0, loop: false, layers: [newLayer('rim')] } };

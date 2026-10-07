@@ -239,7 +239,7 @@ class SimSession extends EventTarget {
       'html.xr-sim-framed canvas.xr-sim-world,html.xr-sim-framed canvas.xr-canvas,html.xr-sim-framed .xr-overlay{' + box + '}' +
       'html.xr-sim-framed .xr-overlay{overflow:hidden}' +
       'html.xr-sim-framed:not(.xr-sim-inframe) canvas.xr-sim-world{box-shadow:0 0 0 12px #000,0 0 0 14px #2a3140,0 30px 90px rgba(0,0,0,.7)}' +
-      '.xr-sim-backdrop{position:fixed;inset:0;z-index:' + (Z_WORLD - 1) + ';background:#0b0f16;color:#e9edf5;' +
+      '.xr-sim-backdrop{position:fixed;inset:0;z-index:' + (Z_WORLD - 1) + ';background:#0d0a1a;color:#ece8ff;' +
       'font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
       '.xr-sim-legend{position:absolute;left:32px;top:50%;transform:translateY(-50%);width:min(280px,calc(50vw - var(--sim-w)*var(--sim-s)/2 - 64px))}' +
       '.xr-sim-legend h2{margin:0 0 4px;font-size:18px}.xr-sim-legend p{margin:0 0 14px;opacity:.75}' +
