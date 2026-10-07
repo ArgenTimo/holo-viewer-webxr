@@ -21,13 +21,14 @@ bash scripts/stand-up.sh
 bash scripts/up.sh          # печатает ссылку на демо и QR-код
 bash scripts/up.sh restart  # перезапустить серверы (адрес ссылки не меняется)
 bash scripts/down.sh        # остановить
+./studio.sh start|stop|status   # только студия (так её запускает кнопка в holo-hub)
 ```
 
 | Что | Где |
 |---|---|
 | Демо для всех | ссылка `https://….trycloudflare.com` из `up.sh` (лежит в `.share/url`) |
 | Демо локально | http://127.0.0.1:8090 |
-| Студия | http://127.0.0.1:8091 — без входа: внутренний инструмент этого компьютера |
+| Студия | http://127.0.0.1:8091 — без входа: внутренний инструмент этого компьютера. В платформе — вкладка «holo-effects-studio» в holo-hub (http://127.0.0.1:8700/?open=fx) |
 | Журналы | `.share/demo.log`, `.share/studio.log`, `.share/tunnel.log` |
 
 **Ссылка для всех.** AR в браузере работает только по HTTPS, поэтому демо

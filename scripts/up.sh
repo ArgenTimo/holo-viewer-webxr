@@ -8,7 +8,8 @@
 #
 #   holo-demo         демо на 127.0.0.1:8090, API — стенд holo-web (:5000)
 #   holo-demo-tunnel  HTTPS-ссылка на демо для всех (Cloudflare quick tunnel)
-#   holo-studio       студия на http://127.0.0.1:8091 — только этот компьютер
+#   holo-fx-studio    студия эффектов на http://127.0.0.1:8091 — только этот компьютер;
+#                     в платформе — вкладка «holo-effects-studio» в holo-hub (её ./studio.sh)
 #
 # Нужен стенд holo-web: bash scripts/stand-up.sh в holo-web.
 #
@@ -49,14 +50,14 @@ run() { # unit, description, log, command...
 }
 
 if [ "${1:-}" = "restart" ]; then
-  systemctl --user stop holo-demo holo-studio 2>/dev/null || true
+  systemctl --user stop holo-demo holo-fx-studio 2>/dev/null || true
 fi
 
 curl -sf -o /dev/null -m 5 "$API/api/v1/health" || red "holo-web ($API) не отвечает — демо покажет «сервис недоступен». Запустите стенд: bash scripts/stand-up.sh в holo-web."
 
 PY="$(command -v python3)"
 run holo-demo "Holo: демо (127.0.0.1:8090)" "$STATE/demo.log" "$PY" scripts/serve.py demo --port 8090 --api "$API"
-run holo-studio "Holo: студия (127.0.0.1:8091)" "$STATE/studio.log" "$PY" scripts/serve.py studio --port 8091 --api "$API"
+run holo-fx-studio "Holo: студия эффектов (127.0.0.1:8091)" "$STATE/studio.log" "$PY" scripts/serve.py studio --port 8091 --api "$API"
 if ! systemctl --user is-active --quiet holo-demo-tunnel; then
   : >"$STATE/tunnel.log"
   rm -f "$STATE/url"

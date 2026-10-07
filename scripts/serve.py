@@ -72,6 +72,9 @@ def make_handler(mode, api, fn, port):
         def route(self):
             path = urlsplit(self.path).path
             query = urlsplit(self.path).query
+            # Для holo-hub: «студия жива» и какая модель открыта (у студии эффектов — своя, из holo-web).
+            if mode == 'studio' and path == '/api/state':
+                return ('state',)
             if path.startswith('/api/v1/') or path == '/api/v1':
                 return ('proxy', api, path, True)
             if mode == 'studio' and path.startswith('/__fn/'):
@@ -121,6 +124,15 @@ def make_handler(mode, api, fn, port):
                 self.send_header('Location', r[1])
                 self.send_header('Content-Length', '0')
                 self.end_headers()
+                return
+            if r[0] == 'state':
+                data = json.dumps({'studio': 'fx', 'model_id': None}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                if method != 'HEAD':
+                    self.wfile.write(data)
                 return
             if r[0] == 'missing':
                 return self.send_error(404, 'Not found')
