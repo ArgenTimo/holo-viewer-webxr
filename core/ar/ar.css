@@ -1,0 +1,81 @@
+/* Интерфейс поверх AR (core/ar/ui.js) — общий для демо и студии.
+   Свои токены: страница вокруг может быть любой, AR всегда тёмный поверх камеры. */
+.xr-overlay {
+  --xr-bg: rgba(10, 14, 22, 0.66);
+  --xr-line: rgba(255, 255, 255, 0.22);
+  --xr-fg: #ffffff;
+  --xr-holo: #63e6ff;
+  --xr-accent: #ff4d14;
+  position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  color: var(--xr-fg);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.xr-overlay button { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; }
+.xr-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+.xr-top { display: flex; align-items: center; gap: 10px; }
+.xr-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 650; font-size: 16px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.xr-round {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; padding: 11px;
+  background: var(--xr-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  display: grid; place-items: center;
+}
+.xr-round svg { width: 100%; height: 100%; }
+.xr-round:focus-visible, .xr-fx:focus-visible, .xr-clip:focus-visible { outline: 2px solid var(--xr-holo); outline-offset: 2px; }
+
+.xr-hint {
+  align-self: center; margin: 4px 0 0; padding: 9px 16px; border-radius: 999px;
+  background: var(--xr-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: 14px; text-align: center; max-width: min(90%, 360px);
+}
+.xr-hint[hidden] { display: none; }
+
+/* Эффекты: справа столбиком, крупные — под большой палец. */
+.xr-rail {
+  position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 10px; max-height: 62%; overflow-y: auto; padding: 4px;
+  scrollbar-width: none; pointer-events: auto;
+}
+.xr-rail::-webkit-scrollbar { display: none; }
+.xr-fx {
+  width: 48px; height: 48px; flex: none; border-radius: 50%; padding: 11px;
+  border: 1px solid var(--xr-line); background: var(--xr-bg); color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: color .15s, border-color .15s, box-shadow .15s, transform .1s;
+}
+.xr-fx svg { width: 100%; height: 100%; display: block; }
+.xr-fx:active { transform: scale(0.94); }
+.xr-fx[aria-pressed="true"] { color: var(--xr-holo); border-color: var(--xr-holo); box-shadow: 0 0 16px rgba(99, 230, 255, 0.5); }
+
+.xr-fxname {
+  position: absolute; right: 72px; top: 50%; transform: translateY(-50%); margin: 0;
+  padding: 7px 12px; border-radius: 10px; background: var(--xr-bg); font-size: 14px; font-weight: 600;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.xr-note {
+  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); margin: 0; max-width: 80%;
+  padding: 7px 12px; border-radius: 10px; background: var(--xr-bg); font-size: 13px; text-align: center;
+}
+
+/* Анимации: лента внизу. */
+.xr-panel {
+  margin-top: auto; pointer-events: auto; padding: 8px; border-radius: 22px;
+  background: var(--xr-bg); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.xr-clips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.xr-clips::-webkit-scrollbar { display: none; }
+.xr-clip {
+  flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid var(--xr-line); background: rgba(255, 255, 255, 0.07);
+  font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.xr-clip[aria-pressed="true"] { background: var(--xr-accent); border-color: var(--xr-accent); }
+.xr-clip--stop { width: 44px; padding: 0; }
+
+@media (prefers-reduced-motion: reduce) { .xr-fx { transition: none; } }

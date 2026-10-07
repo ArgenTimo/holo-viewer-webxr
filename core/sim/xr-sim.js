@@ -18,6 +18,7 @@
   var KEY = 'holo-viewer.xrsim';
   var sessionModule = new URL('./xr-sim-session.js', document.currentScript.src).href;
   var active = null;
+  var simOptions = {};
 
   var fakeXr = {
     isSessionSupported: function (mode) { return Promise.resolve(mode === 'immersive-ar'); },
@@ -25,7 +26,7 @@
       if (mode !== 'immersive-ar') return Promise.reject(new DOMException('Симулятор умеет только immersive-ar', 'NotSupportedError'));
       if (active) return Promise.reject(new DOMException('Сессия уже идёт', 'InvalidStateError'));
       return import(sessionModule).then(function (m) {
-        active = m.createSession(init || {});
+        active = m.createSession(init || {}, simOptions);
         window.__xrSim = active; // для отладки из консоли: __xrSim._pos, _yaw, _pitch
         active.addEventListener('end', function () { active = null; window.__xrSim = null; });
         return active;
@@ -56,7 +57,9 @@
   var saved = null;
   var contexts = [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean);
 
-  function install() {
+  // options.frame — элемент, в границах которого показывать AR (просмотрщик студии).
+  function install(options) {
+    simOptions = options || {};
     if (saved) return;
     saved = {
       xr: Object.getOwnPropertyDescriptor(navigator, 'xr'),

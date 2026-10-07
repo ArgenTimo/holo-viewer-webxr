@@ -23,8 +23,8 @@ const Z_WORLD = 2147483645; // под canvas приложения, под ове
 // ширине настоящего экрана, а не по окну браузера. Размер — Pixel 8.
 const PHONE = { w: 412, h: 915 };
 
-export function createSession(init) {
-  return new SimSession(init);
+export function createSession(init, options) {
+  return new SimSession(init, options || {});
 }
 
 // --- XRRigidTransform-подобное ------------------------------------------------
@@ -119,8 +119,10 @@ function buildRoom() {
 
 // --- Сессия -------------------------------------------------------------------
 class SimSession extends EventTarget {
-  constructor(init) {
+  constructor(init, options) {
     super();
+    // options.frame — элемент страницы, в границах которого идёт сессия (студия).
+    this._opts = options;
     this.mode = 'immersive-ar';
     this.environmentBlendMode = 'alpha-blend';
     this.interactionMode = 'screen-space';
@@ -215,7 +217,7 @@ class SimSession extends EventTarget {
     this._renderer = new THREE.WebGLRenderer({ antialias: true });
     this._renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this._renderer.shadowMap.enabled = true;
-    this._renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this._renderer.shadowMap.type = THREE.PCFShadowMap;
     const canvas = this._renderer.domElement;
     canvas.className = 'xr-sim-world';
     canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:' + Z_WORLD + ';touch-action:none';
@@ -228,15 +230,15 @@ class SimSession extends EventTarget {
     // position: fixed-детей (иконки эффектов, заметки), как экран телефона.
     // !important: three.js (renderer.setSize) и сам симулятор задают canvas
     // размеры inline-стилями, а в рамке решает она.
-    const box = ['left:50%', 'top:50%', 'right:auto', 'bottom:auto', 'width:var(--sim-w)', 'height:var(--sim-h)',
-      'transform:translate(-50%,-50%) scale(var(--sim-s))', 'border-radius:34px'].map((r) => r + '!important;').join('');
+    const box = ['left:var(--sim-x)', 'top:var(--sim-y)', 'right:auto', 'bottom:auto', 'width:var(--sim-w)', 'height:var(--sim-h)',
+      'transform:var(--sim-t)', 'border-radius:var(--sim-r)'].map((r) => r + '!important;').join('');
     this._style = document.createElement('style');
     this._style.textContent =
       '.xr-canvas{z-index:' + (Z_WORLD + 1) + ';touch-action:none}' +
       'html.xr-sim-active,html.xr-sim-active body{overflow:hidden}' +
       'html.xr-sim-framed canvas.xr-sim-world,html.xr-sim-framed canvas.xr-canvas,html.xr-sim-framed .xr-overlay{' + box + '}' +
       'html.xr-sim-framed .xr-overlay{overflow:hidden}' +
-      'html.xr-sim-framed canvas.xr-sim-world{box-shadow:0 0 0 12px #000,0 0 0 14px #2a3140,0 30px 90px rgba(0,0,0,.7)}' +
+      'html.xr-sim-framed:not(.xr-sim-inframe) canvas.xr-sim-world{box-shadow:0 0 0 12px #000,0 0 0 14px #2a3140,0 30px 90px rgba(0,0,0,.7)}' +
       '.xr-sim-backdrop{position:fixed;inset:0;z-index:' + (Z_WORLD - 1) + ';background:#0b0f16;color:#e9edf5;' +
       'font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
       '.xr-sim-legend{position:absolute;left:32px;top:50%;transform:translateY(-50%);width:min(280px,calc(50vw - var(--sim-w)*var(--sim-s)/2 - 64px))}' +
@@ -249,8 +251,13 @@ class SimSession extends EventTarget {
 
     // Рамка — там, где нет тача и окно шире телефона. На телефоне и в
     // dev/phone.html (узкий iframe) — на весь экран, как настоящий AR.
-    this._framed = window.matchMedia('(pointer: fine)').matches && window.innerWidth > 700;
-    if (this._framed) {
+    this._frame = this._opts.frame || null;
+    this._framed = Boolean(this._frame) || (window.matchMedia('(pointer: fine)').matches && window.innerWidth > 700);
+    if (this._frame) {
+      document.documentElement.classList.add('xr-sim-framed', 'xr-sim-inframe');
+      this._frameObserver = new ResizeObserver(() => this._resize());
+      this._frameObserver.observe(this._frame);
+    } else if (this._framed) {
       document.documentElement.classList.add('xr-sim-framed');
       this._backdrop = document.createElement('div');
       this._backdrop.className = 'xr-sim-backdrop';
@@ -272,12 +279,27 @@ class SimSession extends EventTarget {
 
   _resize() {
     let w = window.innerWidth, h = window.innerHeight;
-    if (this._framed) {
+    const root = document.documentElement.style;
+    if (this._frame) {
+      // В границах элемента страницы (просмотрщик студии), без масштаба.
+      const r = this._frame.getBoundingClientRect();
+      w = Math.max(1, Math.round(r.width));
+      h = Math.max(1, Math.round(r.height));
+      root.setProperty('--sim-x', r.left + 'px');
+      root.setProperty('--sim-y', r.top + 'px');
+      root.setProperty('--sim-w', w + 'px');
+      root.setProperty('--sim-h', h + 'px');
+      root.setProperty('--sim-t', 'none');
+      root.setProperty('--sim-r', getComputedStyle(this._frame).borderRadius || '0');
+    } else if (this._framed) {
       const s = Math.min(1, (window.innerHeight - 56) / PHONE.h);
-      const root = document.documentElement.style;
+      root.setProperty('--sim-x', '50%');
+      root.setProperty('--sim-y', '50%');
       root.setProperty('--sim-w', PHONE.w + 'px');
       root.setProperty('--sim-h', PHONE.h + 'px');
       root.setProperty('--sim-s', String(s));
+      root.setProperty('--sim-t', `translate(-50%,-50%) scale(${s})`);
+      root.setProperty('--sim-r', '34px');
       w = PHONE.w;
       h = PHONE.h;
     }
@@ -512,7 +534,8 @@ class SimSession extends EventTarget {
     this._renderer.domElement.remove();
     this._style.remove();
     if (this._backdrop) this._backdrop.remove();
-    document.documentElement.classList.remove('xr-sim-active', 'xr-sim-framed');
-    ['--sim-w', '--sim-h', '--sim-s'].forEach((k) => document.documentElement.style.removeProperty(k));
+    document.documentElement.classList.remove('xr-sim-active', 'xr-sim-framed', 'xr-sim-inframe');
+    if (this._frameObserver) this._frameObserver.disconnect();
+    ['--sim-x', '--sim-y', '--sim-w', '--sim-h', '--sim-s', '--sim-t', '--sim-r'].forEach((k) => document.documentElement.style.removeProperty(k));
   }
 }

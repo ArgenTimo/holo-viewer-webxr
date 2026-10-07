@@ -8,6 +8,7 @@
 // (HOLO), как у эталона сервиса; арифметика — js/effects/holo-math.js.
 import * as THREE from 'three';
 
+import { patchMaterial } from '../patcher.js';
 import { DEFAULT_STYLE, contactShown, glitchTimeline, glitterDensity, rainLevels, sweepAt, wireAlpha } from './holo-math.js';
 
 const MAX_VOLUMES = 24;
@@ -132,7 +133,6 @@ float rainStreak(vec3 p, float seed, float cell, float speed, float tail, float 
 }
 `;
   const VERTEX = /* glsl */ `
-#include <project_vertex>
 {
   vec4 glitchWorld = modelMatrix * vec4(transformed, 1.0);
   vGlitchWorld = glitchWorld.xyz;
@@ -148,7 +148,6 @@ float rainStreak(vec3 p, float seed, float cell, float speed, float tail, float 
 }
 `;
   const FRAGMENT = /* glsl */ `
-#include <dithering_fragment>
 {
   // Ещё не собравшаяся часть модели не рисуется.
   if (uRevealOn > 0.5 && vGlitchWorld.y > uRevealY) discard;
@@ -333,18 +332,14 @@ export class HoloEffects {
         if (patched.has(m)) continue;
         patched.add(m);
         this.originals.set(m, { opacity: m.opacity, transparent: m.transparent, depthFunc: m.depthFunc });
-        const uniforms = this.uniforms;
-        m.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, uniforms);
-          shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\n${COMMON}`)
-            .replace('#include <project_vertex>', VERTEX);
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\n${COMMON}\n${FRAG_UNIFORMS}`)
-            .replace('#include <dithering_fragment>', FRAGMENT);
-        };
-        m.customProgramCacheKey = () => 'holo-effects-2';
-        m.needsUpdate = true;
+        // Через общий патчер: в тот же материал встраиваются и слои движка v2.
+        patchMaterial(m, 'holo', {
+          uniforms: this.uniforms,
+          vertexHead: COMMON,
+          vertexProject: VERTEX,
+          fragmentHead: `${COMMON}\n${FRAG_UNIFORMS}`,
+          fragment: FRAGMENT,
+        });
       }
     });
   }

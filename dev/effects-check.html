@@ -3,14 +3,14 @@
   Самопроверка эффектов: наша арифметика (js/effects/holo-math.js) против
   эталона сервиса GET /api/v1/effects/holo_glitch/reference — через веб, как
   любой клиент. Всё зелёное — на телефоне эффекты совпадут с консолью holo-web.
-  Адрес API — как у просмотрщика (?api=… или запомненный).
+  Адрес API — как у демо: тот же адрес (прокси scripts/serve.py) или ?api=….
 -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Проверка эффектов — Holo Viewer</title>
-  <link rel="stylesheet" href="../css/app.css">
+  <style>body{margin:0;padding:24px 16px;background:#0b0f16;color:#e9edf5;font:14px/1.5 system-ui,sans-serif}.ok{color:#5cc382}.bad{color:#ff7a4f}</style>
   <style>
     main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
     .row { font: 13px var(--mono); padding: 3px 0; border-bottom: 1px solid var(--line); }
@@ -23,12 +23,11 @@
   <p id="summary" class="muted">Загрузка эталона…</p>
   <div id="rows"></div>
 </main>
-<script src="../js/config.js"></script>
-<script src="../js/api.js"></script>
 <script type="module">
-  import * as M from '../js/effects/holo-math.js';
+  import * as M from '../core/fx/holo/holo-math.js';
+  import { resolveBase } from '../core/api.js';
 
-  const base = window.HoloApi.resolveBase();
+  const base = resolveBase();
   const rows = document.getElementById('rows');
   let pass = 0, fail = 0;
   const near = (a, b) => Math.abs(a - b) < 1e-4;

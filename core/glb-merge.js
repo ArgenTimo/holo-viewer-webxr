@@ -150,3 +150,5 @@
 
   global.GlbMerge = { mergeAnimations: mergeAnimations, normalizeBone: normalizeBone, parse: parse };
 })(window);
+
+export const GlbMerge = window.GlbMerge;

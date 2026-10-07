@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AR-симулятор — Holo Viewer</title>
   <meta name="robots" content="noindex,nofollow">
-  <link rel="stylesheet" href="../css/app.css">
   <style>
+    :root { --bg: #0b0f16; --sans: system-ui, -apple-system, 'Segoe UI', sans-serif; color-scheme: dark; }
+    body { margin: 0; background: var(--bg); color: #e9edf5; font: 14px/1.5 var(--sans); }
+    .btn { font: 600 13px var(--sans); padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; cursor: pointer; text-decoration: none; }
+    .eyebrow { margin: 0; font: 600 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #63e6ff; }
     body { min-height: 100vh; display: flex; gap: 28px; align-items: center; justify-content: center; padding: 20px; overflow: hidden; }
     .phone {
       flex: none; position: relative; border-radius: 44px; padding: 12px; background: #000;
@@ -70,7 +73,7 @@
       if (params.get('device')) device.value = params.get('device');
 
       // Что открыть в «телефоне»: модель или каталог. ?api= передаётся как есть.
-      var target = new URL(params.get('model') ? '../view.html' : '../index.html', location.href);
+      var target = new URL('../demo/', location.href);
       if (params.get('model')) target.searchParams.set('model', params.get('model'));
       if (params.get('api')) target.searchParams.set('api', params.get('api'));
       target.searchParams.set('xrsim', '1');

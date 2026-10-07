@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Holo — модели у вас в комнате</title>
+  <meta name="description" content="3D-модели с эффектами: посмотрите в браузере и поставьте у себя в комнате в реальном размере.">
+  <meta name="theme-color" content="#07090d">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='9' fill='%2307090d'/><polygon points='18,6 29,12 29,24 18,30 7,24 7,12' fill='none' stroke='%2363e6ff' stroke-width='2.2'/></svg>">
+  <link rel="stylesheet" href="../core/ar/ar.css">
+  <link rel="stylesheet" href="demo.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div class="app" id="app">
+    <section class="stage" id="stage" aria-label="3D-модель">
+      <canvas id="scene" aria-label="3D-модель: вращайте пальцем, масштаб — щипком"></canvas>
+      <header class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,4 31,11 31,25 18,32 5,25 5,11"/></svg>Holo</header>
+      <div class="stage-loader" id="loader" hidden>
+        <div class="ring" aria-hidden="true"></div>
+        <p id="loader-text">Загрузка модели…</p>
+        <div class="bar"><i id="loader-bar"></i></div>
+      </div>
+      <p class="stage-hint" id="stage-hint" hidden>Крутите пальцем · щипок — ближе</p>
+    </section>
+
+    <section class="sheet" id="sheet">
+      <div class="models" id="models" role="list" aria-label="Модели"></div>
+
+      <div class="info">
+        <p class="eyebrow" id="model-meta"></p>
+        <h1 id="model-name">Загрузка…</h1>
+      </div>
+
+      <div class="group" id="fx-group" hidden>
+        <h2>Эффекты</h2>
+        <div class="chips" id="fx-chips" role="group" aria-label="Эффекты"></div>
+      </div>
+
+      <div class="group" id="anim-group" hidden>
+        <h2>Движение</h2>
+        <div class="chips" id="anim-chips" role="group" aria-label="Анимации"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" type="button" id="ar-btn" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>
+          <span id="ar-btn-text">Смотреть у себя в комнате</span>
+        </button>
+        <button class="btn btn-ghost" type="button" id="sim-btn" disabled>Попробовать в браузере</button>
+        <p class="note" id="ar-note" hidden></p>
+      </div>
+    </section>
+
+    <div class="notice" id="notice" role="alert" hidden>
+      <p id="notice-text"></p>
+      <button class="btn btn-ghost" type="button" id="notice-retry">Повторить</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <button class="modal-close" type="button" id="modal-close" aria-label="Закрыть">✕</button>
+      <h2 id="modal-title"></h2>
+      <div class="qr" id="modal-qr" hidden role="img" aria-label="QR-код ссылки на эту модель"></div>
+      <p id="modal-text"></p>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Симулятор AR: «Попробовать в браузере» — тот же AR в виртуальной комнате. -->
+  <script src="../core/sim/xr-sim.js"></script>
+  <script src="../vendor/qrcode/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

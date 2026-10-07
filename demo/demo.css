@@ -1,0 +1,135 @@
+/* Holo — демо. Телефон в первую очередь: сцена сверху, шторка снизу.
+   На широком экране — сцена слева, шторка колонкой справа. */
+:root {
+  --bg: #07090d;
+  --surface: #10141b;
+  --surface-2: #171c25;
+  --line: rgba(255, 255, 255, 0.09);
+  --fg: #eef2f7;
+  --muted: #8b95a3;
+  --holo: #63e6ff;
+  --accent: #ff4d14;
+  --accent-ink: #ffffff;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.app { height: 100%; display: flex; flex-direction: column; }
+
+/* --- Сцена --------------------------------------------------------------- */
+.stage {
+  position: relative; flex: 1 1 auto; min-height: 0;
+  background: radial-gradient(70% 60% at 50% 62%, rgba(99, 230, 255, 0.10), transparent 70%), linear-gradient(180deg, #0f1622 0%, var(--bg) 100%);
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.brand {
+  position: absolute; left: 16px; top: max(14px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px;
+  font-weight: 700; letter-spacing: 0.02em; font-size: 16px; pointer-events: none;
+}
+.brand svg { width: 22px; height: 22px; fill: none; stroke: var(--holo); stroke-width: 2.4; }
+.stage-loader {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center;
+  color: var(--muted); font-size: 14px; pointer-events: none;
+}
+.stage-loader p { margin: 0; }
+.ring { width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.1); border-top-color: var(--holo); animation: spin 0.9s linear infinite; }
+.bar { width: 160px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--holo); transition: width 0.2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.stage-hint {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; white-space: nowrap;
+  padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: var(--muted); font-size: 13px; pointer-events: none;
+}
+
+/* --- Шторка -------------------------------------------------------------- */
+.sheet {
+  flex: none; max-height: 58%; overflow-y: auto; background: var(--surface);
+  border-radius: 22px 22px 0 0; border-top: 1px solid var(--line);
+  padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 16px;
+}
+.models { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
+.models::-webkit-scrollbar { display: none; }
+.model-card {
+  flex: none; width: 76px; display: grid; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+}
+.model-card .thumb {
+  width: 76px; height: 76px; border-radius: 16px; background: var(--surface-2) center / cover no-repeat;
+  border: 1.5px solid var(--line); display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 20px;
+}
+.model-card[aria-current="true"] .thumb { border-color: var(--holo); box-shadow: 0 0 0 1px var(--holo), 0 0 18px rgba(99, 230, 255, 0.25); }
+.model-card span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.model-card[aria-current="true"] span { color: var(--fg); }
+.model-card:focus-visible .thumb { outline: 2px solid var(--holo); outline-offset: 2px; }
+
+.info { display: grid; gap: 2px; }
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--holo); font-weight: 600; }
+h1 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; font-weight: 750; text-wrap: balance; overflow-wrap: anywhere; }
+.group { display: grid; gap: 8px; }
+.group h2 { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; white-space: nowrap; font-size: 14px; font-weight: 550;
+}
+.chip svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.chip.text { padding: 0 16px; }
+.chip[aria-pressed="true"] { border-color: var(--holo); color: var(--holo); background: rgba(99, 230, 255, 0.08); }
+.chip[aria-pressed="true"] svg { color: var(--holo); }
+.chip.anim[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: var(--accent); }
+.chip:focus-visible, .btn:focus-visible { outline: 2px solid var(--holo); outline-offset: 2px; }
+
+.actions { display: grid; gap: 10px; margin-top: auto; }
+.btn {
+  min-height: 52px; border-radius: 16px; border: 1px solid transparent; cursor: pointer; font-weight: 650; font-size: 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 18px;
+}
+.btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:active { filter: brightness(0.92); }
+.btn-ghost { background: transparent; border-color: var(--line); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.note { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+
+.notice {
+  position: fixed; left: 16px; right: 16px; top: 50%; transform: translateY(-50%); z-index: 20; max-width: 420px; margin: 0 auto;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; text-align: center;
+}
+.notice p { margin: 0; }
+
+/* --- Окно (QR, помощь с AR) ---------------------------------------------------------- */
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.6); display: grid; place-items: end center; padding: 16px; }
+.modal-card {
+  position: relative; width: min(100%, 420px); background: var(--surface-2); border: 1px solid var(--line); border-radius: 22px;
+  padding: 22px 20px max(20px, env(safe-area-inset-bottom)); display: grid; gap: 12px;
+}
+.modal-card h2 { margin: 0 32px 0 0; font-size: 19px; }
+.modal-card p { margin: 0; color: var(--muted); }
+.modal-close { position: absolute; right: 12px; top: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.07); cursor: pointer; }
+.modal-actions { display: grid; gap: 8px; }
+.modal-actions .btn { text-decoration: none; color: inherit; }
+.modal-actions .btn-primary { color: var(--accent-ink); }
+.qr { width: 200px; height: 200px; justify-self: center; background: #fff; padding: 12px; border-radius: 14px; }
+.qr svg { width: 100%; height: 100%; display: block; }
+
+.toast {
+  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40;
+  background: var(--surface-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px;
+}
+
+/* --- Широкий экран: сцена слева, шторка справа ---------------------------------------- */
+@media (min-width: 860px) {
+  .app { flex-direction: row; }
+  .sheet { width: 400px; max-height: none; height: 100%; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); padding: 24px; }
+  .modal { place-items: center; }
+  h1 { font-size: 30px; }
+  .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .ring { animation-duration: 3s; } .bar i { transition: none; } }
