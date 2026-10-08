@@ -136,6 +136,7 @@ async function select(m) {
   $('model-meta').textContent = describe(m);
   $('fx-group').hidden = true;
   $('anim-group').hidden = true;
+  renderQualityChips(m);
   $('ar-btn').disabled = true;
   $('sim-btn').disabled = true;
   $('ar-note').hidden = true;
@@ -196,6 +197,29 @@ function renderFxChips(available) {
     box.appendChild(b);
   }
   syncFxChips();
+}
+
+// Графика (holo-web, решение 0038): у модели есть лёгкие варианты текстур — выбор как в играх, запоминается.
+function renderQualityChips(m) {
+  const box = $('quality-chips');
+  box.textContent = '';
+  const has = (m.files || []).filter((f) => f.format === 'glb').length > 1;
+  $('quality-group').hidden = !has;
+  if (!has) return;
+  const cur = Api.quality();
+  for (const [id, label] of Api.QUALITIES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip text';
+    b.textContent = id === 'auto' ? `авто (${(Api.QUALITIES.find(([q]) => q === Api.effectiveQuality('auto')) || [, ''])[1]})` : label;
+    b.setAttribute('aria-pressed', String(id === cur));
+    b.addEventListener('click', () => {
+      if (id === Api.quality()) return;
+      Api.setQuality(id);
+      select(state.model);        // перезагрузить модель в выбранном качестве
+    });
+    box.appendChild(b);
+  }
 }
 
 function syncFxChips() {

@@ -3,7 +3,7 @@
 // capture requests (Claude's capture_view): grabs the view (optionally at effect time t) and uploads it.
 import { useEffect, useRef, useState } from 'react'
 import { Box, Smartphone, Video } from 'lucide-react'
-import { asPreset, loadModel, View3D, ViewAR, type Loaded } from '../engine'
+import { asPreset, core, loadModel, View3D, ViewAR, type Loaded } from '../engine'
 import { busy, handlers, patchState, toast, useS } from '../store'
 
 export const view: { v3: View3D | null; ar: ViewAR | null } = { v3: null, ar: null }
@@ -21,6 +21,7 @@ export function Viewport() {
   const [msg, setMsg] = useState('')
   const [anims, setAnims] = useState<{ index: number; name: string }[]>([])
   const [anim, setAnim] = useState(-1)
+  const [qv, setQv] = useState(() => core.api?.quality?.() ?? 'auto')     // graphics quality (core/api.js, holo-web 0038)
 
   // the 3D view lives as long as the page
   useEffect(() => {
@@ -52,7 +53,7 @@ export function Viewport() {
       .catch((e) => alive && setMsg((e as Error).message))
       .finally(() => busy('model', null))
     return () => { alive = false }
-  }, [model?.id])                                                           // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model?.id, qv])                                                       // eslint-disable-line react-hooks/exhaustive-deps
 
   // the effect into the views (every edit: new uniforms; structure changes rebuild the shader in the engine)
   useEffect(() => {
@@ -133,6 +134,10 @@ export function Viewport() {
         <select value={st.light ?? 'studio'} onChange={(e) => patchState({ light: e.target.value as 'studio' })}>
           <option value="studio">студия</option><option value="neutral">нейтральный</option><option value="hard">жёсткий (рельеф)</option><option value="flat">ровный</option>
         </select></label>}
+      <label className="vp-field" title="качество текстур модели (holo-web отдаёт лёгкие варианты; авто — по устройству)">графика
+        <select value={qv} onChange={(e) => { core.api.setQuality(e.target.value); setQv(e.target.value) }}>
+          {(core.api?.QUALITIES ?? [['auto', 'авто']]).map(([id, label]: [string, string]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
       {st.view === '3d' && <label className="vp-field" title="без текстур: форма и эффекты — для слабых устройств"><input type="checkbox" checked={st.textures !== false}
         onChange={(e) => patchState({ textures: e.target.checked })} /> текстуры</label>}
       <span className="spacer" />

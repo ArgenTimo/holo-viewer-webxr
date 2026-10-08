@@ -94,8 +94,41 @@ export function isSupported(entry) {
   return compareVersions(entry.min_app_version, APP_VERSION) <= 0;
 }
 
-export function fileOf(entry, format) {
-  return (entry && entry.files || []).find((f) => f.format === format) || null;
+// --- Качество графики (holo-web, решение 0038) ----------------------------------------------
+// У модели может быть несколько GLB: оригинал и те же модели с лёгкими текстурами (quality: very_low … high,
+// texture_px). Выбор — как настройка графики в играх: «авто» (телефон и слабые устройства — среднее, компьютер —
+// высокое) или явный, запоминается на устройстве.
+export const QUALITIES = [
+  ['auto', 'авто'], ['very_low', 'очень низкая · 512'], ['low', 'низкая · 1K'], ['medium', 'средняя · 2K'],
+  ['high', 'высокая · 4K'], ['original', 'оригинал'],
+];
+const TIER_PX = { very_low: 512, low: 1024, medium: 2048, high: 4096 };
+const QUALITY_KEY = 'holo.quality';
+
+export function quality() {
+  try { const q = localStorage.getItem(QUALITY_KEY); if (q) return q; } catch (e) { /* приватный режим */ }
+  return 'auto';
+}
+export function setQuality(q) { try { localStorage.setItem(QUALITY_KEY, q); } catch (e) { /* приватный режим */ } }
+
+/** «авто» → уровень для этого устройства */
+export function effectiveQuality(q = quality()) {
+  if (q !== 'auto') return q;
+  const mem = navigator.deviceMemory;
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  return (mem !== undefined && mem <= 4) || touch ? 'medium' : 'high';
+}
+
+export function fileOf(entry, format, q) {
+  const files = (entry && entry.files || []).filter((f) => f.format === format);
+  if (format !== 'glb' || files.length <= 1) return files[0] || null;
+  const want = effectiveQuality(q);
+  const original = files.find((f) => !f.quality || f.quality === 'original') || files[0];
+  if (want === 'original') return original;
+  const limit = TIER_PX[want] || 4096;
+  const size = (f) => (f === original ? (f.texture_px || Infinity) : (f.texture_px || TIER_PX[f.quality] || Infinity));
+  const fitting = files.filter((f) => size(f) <= limit).sort((a, b) => size(b) - size(a));
+  return fitting[0] || files.slice().sort((a, b) => size(a) - size(b))[0];
 }
 
 export function safeUrl(raw) {
