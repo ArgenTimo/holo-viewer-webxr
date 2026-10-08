@@ -32,7 +32,7 @@ export interface Loaded { buffer: ArrayBuffer; playlist: { index: number; name: 
 export async function loadModel(m: Model, onProgress: (k: number) => void): Promise<Loaded> {
   if (!catalogCache) catalogCache = (await core.api.catalog(core.api.resolveBase())).catalog
   const entry = (catalogCache.models || []).find((x: Any) => x.id === m.id)
-  if (!entry) { catalogCache = null; throw new Error('модели нет в каталоге holo-web') }
+  if (!entry) { catalogCache = null; throw new Error('модели нет в каталоге publishing-studio') }
   const l = await core.loader.loadModel(entry, catalogCache, (got: number, total: number) => total && onProgress(got / total))
   return { ...l, model: entry }
 }

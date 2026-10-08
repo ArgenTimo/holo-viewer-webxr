@@ -98,7 +98,7 @@ export function Inspector() {
 
 function AddLayer({ disabled, onAdded }: { disabled: boolean; onAdded: (i: number) => void }) {
   const spec = useS((s) => s.spec)!
-  return <Popover title={disabled ? 'достигнут предел слоёв holo-web' : 'добавить слой'} button={<span className={`add-layer ${disabled ? 'dis' : ''}`}><Plus size={14} /> слой</span>}>
+  return <Popover title={disabled ? 'достигнут предел слоёв publishing-studio' : 'добавить слой'} button={<span className={`add-layer ${disabled ? 'dis' : ''}`}><Plus size={14} /> слой</span>}>
     {(close) => <div className="add-menu">{spec.groups.map(([g, label]) => <div key={g}>
       <div className="sec">{label}</div>
       <div className="add-row">{Object.entries(spec.layers).filter(([, l]) => l.group === g).map(([type, l]) =>

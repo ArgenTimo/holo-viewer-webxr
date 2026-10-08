@@ -15,7 +15,7 @@ export function StudioSwitch() {
   const goTab = (tab: string) => { if (inHub) window.parent.postMessage({ type: 'hub:goto', tab }, '*'); else location.href = `${HUB}/?open=${tab}` }
   return <div className="pop">
     <button type="button" className="brand-btn" onClick={() => setOpen(!open)} title="студии платформы holo">
-      <span className="dot" style={{ background: '#a77bff' }} />holo-effects-studio <ChevronDown size={13} />
+      <span className="dot" style={{ background: '#a77bff' }} /><small className="plat">holo-studio /</small> effects-studio <ChevronDown size={13} />
     </button>
     {open && <div className="pop-menu left" onMouseLeave={() => setOpen(false)}>
       {!list.length && <div className="muted small pad">платформа (holo-hub :8700) не отвечает</div>}

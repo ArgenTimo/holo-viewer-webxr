@@ -10,13 +10,13 @@ export async function save() {
   const s = useS.getState()
   if (!s.doc) return
   if (!s.doc.name.trim()) { toast('дайте эффекту название', 'err'); return }
-  if (s.check?.errors.length) { toast('holo-web не примет: ' + s.check.errors.join('; '), 'err'); return }
-  useS.setState((x) => ({ busy: { ...x.busy, save: 'сохраняю в holo-web…' } }))
+  if (s.check?.errors.length) { toast('publishing-studio не примет: ' + s.check.errors.join('; '), 'err'); return }
+  useS.setState((x) => ({ busy: { ...x.busy, save: 'сохраняю в publishing-studio…' } }))
   try {
     await send('PUT', '/api/draft', { doc: s.doc, dirty: true, origin: String(s.client) })
     const r = await send<{ id: string; version: number }>('POST', '/api/presets/save', { origin: String(s.client) })
     useS.setState((x) => ({ dirty: false, doc: x.doc ? { ...x.doc, id: r.id, key: r.id, version: r.version, from: undefined } : x.doc }))
-    toast(`сохранён в holo-web · v${r.version}`, 'ok')
+    toast(`сохранён в publishing-studio · v${r.version}`, 'ok')
   } catch (e) { toast((e as Error).message, 'err') }
   finally { useS.setState((x) => { const b = { ...x.busy }; delete b.save; return { busy: b } }) }
 }
@@ -66,6 +66,6 @@ export function TopBar({ claude, setClaude }: { claude: boolean; setClaude: (v: 
         <button type="button" className="menu-item" disabled={!doc} onClick={() => { edit('сбросить соло', () => {}); useS.setState({ solo: null }); close() }}>показать все слои</button>
       </>}
     </Popover>
-    <button type="button" className="primary" disabled={!doc} onClick={save} title="сохранить в holo-web (Ctrl+S): новая версия, история — в студии"><Save size={15} /> сохранить</button>
+    <button type="button" className="primary" disabled={!doc} onClick={save} title="сохранить в publishing-studio (Ctrl+S): новая версия, история — в студии"><Save size={15} /> сохранить</button>
   </header>
 }

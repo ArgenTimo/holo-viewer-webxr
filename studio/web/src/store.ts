@@ -124,7 +124,7 @@ export async function loadPresets() {
   catch (e) { useS.setState({ presetsErr: (e as Error).message }) }
 }
 export async function loadModels() {
-  busy('models', 'каталог holo-web…')
+  busy('models', 'каталог publishing-studio…')
   try { useS.setState({ models: await api<Model[]>('/api/models'), modelsErr: null }) }
   catch (e) { useS.setState({ modelsErr: (e as Error).message }) }
   finally { busy('models', null) }

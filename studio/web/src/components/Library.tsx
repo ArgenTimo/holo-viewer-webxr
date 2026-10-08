@@ -38,7 +38,7 @@ export function Library() {
   const uiIds = ui.map((p) => p.id)
   const moveUi = (id: string, d: number) => { const l = [...uiIds]; const i = l.indexOf(id), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; pushUi(l) }
   const remove = async (p: Preset) => {
-    if (!(await confirmBox(`Удалить «${p.name}» из holo-web? Из демо он тоже пропадёт. Версии останутся в истории студии.`, 'удалить', true))) return
+    if (!(await confirmBox(`Удалить «${p.name}» из publishing-studio? Из демо он тоже пропадёт. Версии останутся в истории студии.`, 'удалить', true))) return
     try { await send('DELETE', `/api/presets/${p.id}`); toast('удалён', 'ok') } catch (e) { toast((e as Error).message, 'err') }
   }
   const newEffect = async () => {
@@ -71,7 +71,7 @@ export function Library() {
         <label className="ar-chk" title="показывать иконкой на панели AR в демо"><input type="checkbox" checked={!!p.in_ui}
           onChange={(e) => pushUi(e.target.checked ? [...uiIds, p.id] : uiIds.filter((x) => x !== p.id))} />AR</label>
         <button type="button" className={`ico ${hist === p.id ? 'on' : ''}`} title={`история версий (${p.revs ?? 0})`} onClick={() => setHist(hist === p.id ? null : p.id)}><History size={12} /></button>
-        <button type="button" className="ico" title="удалить из holo-web" onClick={() => remove(p)}><Trash2 size={12} /></button>
+        <button type="button" className="ico" title="удалить из publishing-studio" onClick={() => remove(p)}><Trash2 size={12} /></button>
       </span>}
       {hist === p.id && <Revs id={p.id} />}
     </li>
@@ -90,9 +90,9 @@ export function Library() {
       <div className="sec">На панели AR <span className="muted">— как в демо, по порядку</span></div>
       <ul>{ui.filter(match).map((p) => <Item key={p.id} p={p} saved inUi />)}</ul>
       {!ui.length && <p className="empty">Пусто. Отметьте «AR» у сохранённого эффекта — демо покажет его иконкой.</p>}
-      <div className="sec">Сохранённые в holo-web</div>
+      <div className="sec">Сохранённые в publishing-studio</div>
       <ul>{rest.filter(match).map((p) => <Item key={p.id} p={p} saved />)}</ul>
-      {!rest.length && !presetsErr && <p className="empty">Здесь появятся эффекты, сохранённые в holo-web.</p>}
+      {!rest.length && !presetsErr && <p className="empty">Здесь появятся эффекты, сохранённые в publishing-studio.</p>}
       <div className="sec">Шаблоны <span className="muted">— открываются копией</span></div>
       <ul>{spec.templates.filter(match).map((p) => <Item key={p.id} p={p} saved={false} />)}</ul>
     </div>

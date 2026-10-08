@@ -21,7 +21,7 @@ export function Viewport() {
   const [msg, setMsg] = useState('')
   const [anims, setAnims] = useState<{ index: number; name: string }[]>([])
   const [anim, setAnim] = useState(-1)
-  const [qv, setQv] = useState(() => core.api?.quality?.() ?? 'auto')     // graphics quality (core/api.js, holo-web 0038)
+  const [qv, setQv] = useState(() => core.api?.quality?.() ?? 'auto')     // graphics quality (core/api.js, publishing-studio 0038)
 
   // the 3D view lives as long as the page
   useEffect(() => {
@@ -134,7 +134,7 @@ export function Viewport() {
         <select value={st.light ?? 'studio'} onChange={(e) => patchState({ light: e.target.value as 'studio' })}>
           <option value="studio">студия</option><option value="neutral">нейтральный</option><option value="hard">жёсткий (рельеф)</option><option value="flat">ровный</option>
         </select></label>}
-      <label className="vp-field" title="качество текстур модели (holo-web отдаёт лёгкие варианты; авто — по устройству)">графика
+      <label className="vp-field" title="качество текстур модели (publishing-studio отдаёт лёгкие варианты; авто — по устройству)">графика
         <select value={qv} onChange={(e) => { core.api.setQuality(e.target.value); setQv(e.target.value) }}>
           {(core.api?.QUALITIES ?? [['auto', 'авто']]).map(([id, label]: [string, string]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
