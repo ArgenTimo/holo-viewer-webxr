@@ -20,7 +20,7 @@ export async function openPreset(p: Preset) {
 }
 export async function openTemplate(p: Preset) {
   if (!(await guardDirty())) return
-  openDoc({ key: 'draft', name: p.name, icon: p.icon || 'star', definition: p.definition, from: p.id }, `шаблон «${p.name}»`, true)
+  openDoc({ key: 'draft', name: p.name, icon: p.icon || 'star', definition: p.definition, from: p.id }, `шаблон «${p.name}»`, false)   // untouched template: nothing to lose
 }
 
 export function Library() {

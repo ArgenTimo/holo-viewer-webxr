@@ -98,19 +98,41 @@ def _write_session_files(sid: str, title: str) -> Path:
                 "STUDIO_URL": f"http://{CFG.host}:{CFG.port}"}}}}, indent=1))
     # the studio's tools and files inside the session folder without a prompt; everything else still asks
     (d / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": [
-        "mcp__fx__*", "Read", f"Edit({d}/**)", f"Write({d}/**)"]}}, indent=1))
+        "mcp__fx__*", "Read", f"Edit({d}/**)"]}}, indent=1))
     guide = SESSION_GUIDE.read_text().replace("{title}", title).replace("{sid}", sid).replace("{py}", str(py)) \
         .replace("{dir}", str(d))
     (d / "CLAUDE.md").write_text(guide)
     return d
 
 
+
+def _claude_env(**extra) -> dict:
+    """the environment of a session's claude: this server's, WITHOUT the Claude Code variables it may have inherited
+    (started from a Claude Code terminal it carries CLAUDE_CODE_CHILD_SESSION / CLAUDE_CODE_SESSION_ID / CLAUDECODE —
+    then every studio session ran as a «child» of that session and its conversation was never saved, so «continue»
+    had nothing to continue; 2026-10-07)"""
+    env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE_CODE") or k in ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT"))}
+    env.update(TERM="xterm-256color", COLORTERM="truecolor", **extra)
+    return env
+
+
+def _has_conversation(d: Path) -> bool:
+    """claude --continue needs a saved conversation of this folder (~/.claude/projects/<folder as a slug>/*.jsonl)"""
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(d))
+    return any((Path.home() / ".claude" / "projects" / slug).glob("*.jsonl"))
+
 def _spawn(sid: str, resume: bool) -> Live:
     d = _session_dir(sid)
+    lost = resume and not _has_conversation(d)
+    if lost:
+        resume = False
     cmd = [CFG.claude, "--mcp-config", str(d / ".mcp.json"), "--strict-mcp-config"] + (["--continue"] if resume else [])
-    env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor", STUDIO_SESSION=sid)
+    env = _claude_env(STUDIO_SESSION=sid)
     proc = PtyProcessUnicode.spawn(cmd, cwd=str(d), env=env, dimensions=(30, 120))
     live = Live(sid, proc)
+    if lost:
+        live.buf.appendleft("\r\n\x1b[33m[предыдущий разговор этой сессии не сохранился — начат новый в той же папке. "
+                            "Сделанное сессией (версии, регионы, файлы в work/) на месте.]\x1b[0m\r\n")
     LIVE[sid] = live
     db.x("UPDATE sessions SET alive=1 WHERE id=?", sid)
     events.publish({"type": "session", "id": sid, "alive": True})

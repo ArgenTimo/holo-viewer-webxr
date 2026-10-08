@@ -46,6 +46,11 @@ export class View3D {
   speed = 1
   key: string | null = null
   onTick: ((t: number) => void) | null = null
+  private sig = ''
+  private needCompile = false
+  private compiling = false
+  private failed = false
+  onError: ((e: Error) => void) | null = null
   constructor(canvas: HTMLCanvasElement) {
     const pv = new core.preview.Preview(canvas, { autoRotate: false })
     this.pv = pv
@@ -66,9 +71,23 @@ export class View3D {
     if (pv.engine) {
       pv.root.updateMatrixWorld(true)
       pv.renderer.getDrawingBufferSize(pv.size)
-      pv.engine.update({ elapsed: this.clock, dt, clipTime: pv.current ? pv.current.time : 0, loop: true, pxScale: pv.size.y / 2 })
+      try {
+        pv.engine.update({ elapsed: this.clock, dt, clipTime: pv.current ? pv.current.time : 0, loop: true, pxScale: pv.size.y / 2 })
+      } catch (e) {
+        // an exception here used to stop three.js's loop for good (a frozen view); keep drawing, say it once
+        if (!this.failed) { this.failed = true; console.error(e); this.onError?.(e as Error) }
+      }
     }
-    pv.renderer.render(pv.scene, pv.camera)
+    // A new set of layers means new shader programs (the model's materials, particles, arcs). Compiled in the
+    // render call they froze the tab (~0.3 s per switch to «Электричество» on an RTX 3070, every time: three.js
+    // drops programs nobody uses). compileAsync builds them in parallel (KHR_parallel_shader_compile); until they
+    // are ready the view keeps its last frame and the UI stays responsive.
+    if (this.needCompile && pv.renderer.compileAsync) {
+      this.needCompile = false
+      this.compiling = true
+      pv.renderer.compileAsync(pv.scene, pv.camera).catch(() => {}).finally(() => { this.compiling = false })
+    }
+    if (!this.compiling) pv.renderer.render(pv.scene, pv.camera)
     this.onTick?.(this.clock)
   }
   async show(l: Loaded) {
@@ -76,11 +95,14 @@ export class View3D {
     if (l.defaultIndex >= 0) this.pv.play(l.defaultIndex)
   }
   setEffect(preset: Any) {
+    this.failed = false
     const e = this.pv.engine
     this.pv.presets = [preset]
     if (!e) return
     e.setPresets([preset])
     if (this.key !== preset.id || !e.isActive(preset.id)) { this.key = preset.id; e.setActive([preset.id], 0); this.restartAt(0) }
+    const sig = preset.definition.layers.map((l: Any) => `${l.type}:${l.enabled === false ? 0 : 1}`).join(',')
+    if (sig !== this.sig) { this.sig = sig; this.needCompile = true }
   }
   /** effect from the start (and the animation) */
   replay() { this.seek(0); this.pv.engine?.onPlace(0) }
@@ -96,6 +118,7 @@ export class View3D {
   get currentAnimation(): number { return this.pv.currentIndex ?? -1 }
   async grab(): Promise<Blob> {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    for (let i = 0; i < 100 && this.compiling; i++) await new Promise((r) => setTimeout(r, 50))   // shaders ready first
     this.frame(performance.now())
     const src: HTMLCanvasElement = this.pv.renderer.domElement            // transparent WebGL canvas -> on the studio's background
     const out = document.createElement('canvas')

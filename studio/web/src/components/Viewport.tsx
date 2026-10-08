@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, Smartphone, Video } from 'lucide-react'
 import { asPreset, loadModel, View3D, ViewAR, type Loaded } from '../engine'
-import { busy, handlers, patchState, useS } from '../store'
+import { busy, handlers, patchState, toast, useS } from '../store'
 
 export const view: { v3: View3D | null; ar: ViewAR | null } = { v3: null, ar: null }
 
@@ -26,6 +26,7 @@ export function Viewport() {
   useEffect(() => {
     view.v3 = new View3D(canvas.current!)
     view.ar = new ViewAR(phone.current!)
+    view.v3.onError = (e) => toast('ошибка движка эффектов в кадре: ' + e.message + ' — просмотр продолжает работать', 'err')
     return () => { view.v3?.dispose(); view.ar?.stop(); view.v3 = null; view.ar = null }
   }, [])
 
