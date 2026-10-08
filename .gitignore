@@ -3,3 +3,8 @@
 __pycache__/
 .DS_Store
 __MACOSX/
+# студия эффектов: данные (черновик, история версий, сессии Claude), окружения и сборка
+.studio-data/
+studio/server/.venv/
+studio/web/node_modules/
+studio/web/dist/

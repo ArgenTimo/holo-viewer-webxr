@@ -57,7 +57,7 @@ curl -sf -o /dev/null -m 5 "$API/api/v1/health" || red "holo-web ($API) не о�
 
 PY="$(command -v python3)"
 run holo-demo "Holo: демо (127.0.0.1:8090)" "$STATE/demo.log" "$PY" scripts/serve.py demo --port 8090 --api "$API"
-run holo-fx-studio "Holo: студия эффектов (127.0.0.1:8091)" "$STATE/studio.log" "$PY" scripts/serve.py studio --port 8091 --api "$API"
+HOLO_API="$API" ./studio.sh start 2>/dev/null | sed 's/^/  /'   # студия эффектов — своя служба (studio/server)
 if ! systemctl --user is-active --quiet holo-demo-tunnel; then
   : >"$STATE/tunnel.log"
   rm -f "$STATE/url"
