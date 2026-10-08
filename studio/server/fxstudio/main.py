@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import capture, db, effects, events, holoweb, pty_sessions, state
+from . import capture, db, effects, events, guard, holoweb, pty_sessions, state
 from .config import CFG, REPO
 
 
@@ -24,17 +24,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="holo-effects-studio", lifespan=lifespan)
-OWN = {f"127.0.0.1:{CFG.port}", f"localhost:{CFG.port}"}
-
-
 @app.middleware("http")
-async def guard(request: Request, call_next):
-    """the studio signs holo-web calls itself, so it serves only this computer (Host: DNS rebinding) and accepts writes
-    only from its own page or from local tools without a browser Origin (CSRF) — as scripts/serve.py did"""
-    if (request.headers.get("host") or "").lower() not in OWN:
+async def http_guard(request: Request, call_next):
+    """guard.py: own Host only; a browser Origin only from the studio's own page (any method — reads too: the API
+    shows the user's work and the sessions)"""
+    if not guard.host_ok(request.headers.get("host")):
         return JSONResponse({"error": "forbidden host"}, status_code=403)
-    origin = request.headers.get("origin")
-    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin.lower() not in {"http://" + h for h in OWN}:
+    if not guard.origin_ok(request.headers.get("origin")):
         return JSONResponse({"error": "forbidden origin"}, status_code=403)
     return await call_next(request)
 
@@ -58,6 +54,9 @@ def build_id() -> str | None:
 
 @app.websocket("/ws")
 async def ws(sock: WebSocket):
+    if not guard.ws_ok(sock.headers):                     # HTTP middleware does not cover WebSockets
+        await sock.close(code=4403)
+        return
     await sock.accept()
     cid, q = events.subscribe()
 

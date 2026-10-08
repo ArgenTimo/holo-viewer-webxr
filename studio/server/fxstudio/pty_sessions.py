@@ -19,7 +19,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from ptyprocess import PtyProcessUnicode
 
-from . import db, events
+from . import db, events, guard
 from .config import CFG, SERVER_ROOT
 
 router = APIRouter(prefix="/api")
@@ -80,6 +80,8 @@ LIVE: dict[str, Live] = {}
 
 
 def _session_dir(sid: str) -> Path:
+    if not guard.session_id(sid):                          # ids come from URLs: never let one walk out of sessions/
+        raise HTTPException(400, "bad session id")
     return CFG.sessions_dir / sid
 
 
@@ -174,6 +176,9 @@ def close_session(sid: str):
 # ---------------------------------------------------------------- terminal stream
 @router.websocket("/pty/{sid}")
 async def pty_ws(sock: WebSocket, sid: str):
+    if not guard.ws_ok(sock.headers):                     # a terminal = commands on this computer: own pages only
+        await sock.close(code=4403)
+        return
     await sock.accept()
     live = LIVE.get(sid)
     if live is None:

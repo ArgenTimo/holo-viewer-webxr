@@ -9,7 +9,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
-from . import db, events
+from . import db, events, guard
 from .config import CFG
 
 router = APIRouter(prefix="/api")
@@ -20,7 +20,7 @@ _cams: dict[str, str] = {}                                     # capture id -> c
 @router.post("/capture")
 async def capture(body: dict, request: Request):
     viewport = body.get("viewport", "main")                     # main (the view as it is) | 3d | ar
-    sid = request.headers.get("x-studio-session") or body.get("session_id")
+    sid = guard.session_id(request.headers.get("x-studio-session") or body.get("session_id"))   # part of a path
     cid = db.new_id("cap")
     fut = asyncio.get_running_loop().create_future()
     _pending[cid] = fut

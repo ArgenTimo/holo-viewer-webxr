@@ -68,3 +68,8 @@ def model(mid: str):
 def jobs():
     """the studio runs no background jobs (renders are in the browser); the platform contract expects the list"""
     return []
+
+
+@router.post("/jobs/{jid}/cancel")
+def cancel_job(jid: str):
+    raise HTTPException(404, "у студии эффектов нет фоновых задач")
