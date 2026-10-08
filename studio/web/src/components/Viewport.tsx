@@ -7,6 +7,11 @@ import { asPreset, core, loadModel, View3D, ViewAR, type Loaded } from '../engin
 import { busy, handlers, patchState, toast, useS } from '../store'
 
 export const view: { v3: View3D | null; ar: ViewAR | null } = { v3: null, ar: null }
+/** backgrounds of the 3D view (state.bg) — the dark gradient as before, graphite, neutral grey, light, white */
+export const BGS: Record<string, [string, string]> = {
+  dark: ['radial-gradient(ellipse at 50% 40%, #232836, #101217)', 'тёмный'], graphite: ['#2a2e35', 'графит'],
+  grey: ['#7a7a7a', 'серый'], light: ['#d9dce1', 'светлый'], white: ['#ffffff', 'белый'],
+}
 
 export function Viewport() {
   const st = useS((s) => s.st)
@@ -138,13 +143,17 @@ export function Viewport() {
         <select value={qv} onChange={(e) => { core.api.setQuality(e.target.value); setQv(e.target.value) }}>
           {(core.api?.QUALITIES ?? [['auto', 'авто']]).map(([id, label]: [string, string]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
+      {st.view === '3d' && <label className="vp-field">фон
+        <select value={st.bg ?? 'dark'} onChange={(e) => patchState({ bg: e.target.value })}>
+          {Object.entries(BGS).map(([id, [, label]]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>}
       {st.view === '3d' && <label className="vp-field" title="без текстур: форма и эффекты — для слабых устройств"><input type="checkbox" checked={st.textures !== false}
         onChange={(e) => patchState({ textures: e.target.checked })} /> текстуры</label>}
       <span className="spacer" />
       {st.view === '3d' && <span className="muted small">перетаскивание — вращать · колесо — ближе</span>}
       {st.view === 'ar' && <span className="muted small">перетаскивание — повернуть телефон · WASD — идти · Q/E — ниже/выше</span>}
     </div>
-    <div className="vp-body">
+    <div className="vp-body" style={{ background: st.view === '3d' ? (BGS[st.bg ?? 'dark'] ?? BGS.dark)[0] : undefined }}>
       <canvas ref={canvas} className="vp-canvas" style={{ display: st.view === '3d' ? 'block' : 'none' }} />
       <div className="phone-wrap" style={{ display: st.view === 'ar' ? 'flex' : 'none' }}><div className="phone" ref={phone} /></div>
       {(msg || modelsErr) && <div className="vp-msg">{modelsErr ? `${modelsErr}` : msg}</div>}

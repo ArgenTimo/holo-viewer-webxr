@@ -156,9 +156,14 @@ export class View3D {
     const out = document.createElement('canvas')
     out.width = src.width; out.height = src.height
     const g = out.getContext('2d')!
-    const grad = g.createRadialGradient(out.width / 2, out.height * 0.4, 0, out.width / 2, out.height * 0.4, Math.max(out.width, out.height) * 0.7)
-    grad.addColorStop(0, '#232836'); grad.addColorStop(1, '#101217')
-    g.fillStyle = grad; g.fillRect(0, 0, out.width, out.height)
+    const flat = getComputedStyle(src.parentElement ?? src).backgroundColor        // the view's background (state.bg)
+    if (flat && flat !== 'rgba(0, 0, 0, 0)') g.fillStyle = flat
+    else {
+      const grad = g.createRadialGradient(out.width / 2, out.height * 0.4, 0, out.width / 2, out.height * 0.4, Math.max(out.width, out.height) * 0.7)
+      grad.addColorStop(0, '#232836'); grad.addColorStop(1, '#101217')
+      g.fillStyle = grad
+    }
+    g.fillRect(0, 0, out.width, out.height)
     g.drawImage(src, 0, 0)
     return new Promise((res, rej) => out.toBlob((b: Blob | null) => (b ? res(b) : rej(new Error('no frame'))), 'image/png'))
   }
