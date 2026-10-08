@@ -64,10 +64,6 @@ async function getJson(base, path, headers) {
   return { status: resp.status, resp, body: await resp.json() };
 }
 
-export async function health(base) {
-  return (await getJson(base, '/health')).body;
-}
-
 // Каталог с кэшем по ETag: 304 — отдаём сохранённую копию.
 export async function catalog(base) {
   const key = STORAGE_CATALOG + base;
@@ -80,10 +76,6 @@ export async function catalog(base) {
   const etag = r.resp.headers.get('ETag');
   if (etag) storageSet(key, JSON.stringify({ etag, body: r.body }));
   return { catalog: r.body, changed: true };
-}
-
-export async function model(base, id) {
-  return (await getJson(base, '/models/' + encodeURIComponent(id))).body;
 }
 
 // --- Помощники над данными каталога -------------------------------------------

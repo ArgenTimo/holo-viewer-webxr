@@ -350,10 +350,6 @@ export const LAYERS = {
   },
 };
 
-export function layerSpec(type) {
-  return LAYERS[type] || null;
-}
-
 // Слой с недостающими параметрами из умолчаний.
 export function withLayerDefaults(layer) {
   const spec = LAYERS[layer.type];

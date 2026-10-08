@@ -44,9 +44,3 @@ export function evaluate(v, t) {
   const k = hash(i) + (hash(i + 1) - hash(i)) * f * f * (3 - 2 * f);
   return a + (b - a) * k;
 }
-
-// Сколько длится кривая (для «один раз»): ramp без цикла — delay + seconds.
-export function curveEnd(v) {
-  if (!isCurve(v) || !v.ramp || v.loop === 'loop' || v.loop === 'pingpong') return 0;
-  return (v.delay_s || 0) + (v.seconds || 0);
-}

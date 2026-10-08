@@ -1,16 +1,16 @@
 <!doctype html>
 <!--
-  Самопроверка эффектов: наша арифметика (js/effects/holo-math.js) против
+  Самопроверка эффектов: наша арифметика (core/fx/holo/holo-math.js) против
   эталона сервиса GET /api/v1/effects/holo_glitch/reference — через веб, как
   любой клиент. Всё зелёное — на телефоне эффекты совпадут с консолью holo-web.
-  Адрес API — как у демо: тот же адрес (прокси scripts/serve.py) или ?api=….
+  Открывается из студии эффектов: http://127.0.0.1:8091/dev/effects-check.html (её сервер проксирует API holo-web) или ?api=….
 -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Проверка эффектов — Holo Viewer</title>
-  <style>body{margin:0;padding:24px 16px;background:#0b0f16;color:#e9edf5;font:14px/1.5 system-ui,sans-serif}.ok{color:#5cc382}.bad{color:#ff7a4f}</style>
+  <title>Проверка эффектов — holo-effects-studio</title>
+  <style>:root{--mono:ui-monospace,Menlo,monospace;--line:#2a2f3a;--ok:#4fc38a;--err:#ff6b6b;color-scheme:dark}body{margin:0;background:#121419;color:#e6e9ef;font:14px/1.5 system-ui,sans-serif}.muted{color:#8b94a5}</style>
   <style>
     main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
     .row { font: 13px var(--mono); padding: 3px 0; border-bottom: 1px solid var(--line); }
