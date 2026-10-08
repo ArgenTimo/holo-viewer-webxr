@@ -7,8 +7,9 @@ from fastapi import APIRouter, HTTPException, Request
 from . import db, events, holoweb
 
 router = APIRouter(prefix="/api")
-DEFAULT = {"studio": "fx", "model_id": None, "view": "3d", "animation": None, "speed": 1.0, "paused": False}
-KEYS = {"model_id", "view", "animation", "speed", "paused", "camera"}
+DEFAULT = {"studio": "fx", "model_id": None, "view": "3d", "animation": None, "speed": 1.0, "paused": False,
+           "light": "studio", "textures": True}
+KEYS = {"model_id", "view", "animation", "speed", "paused", "camera", "light", "textures"}
 
 
 def state() -> dict:
@@ -26,6 +27,8 @@ def patch_state(body: dict, request: Request):
     st.update({k: v for k, v in body.items() if k in KEYS})
     if st["view"] not in ("3d", "ar"):
         raise HTTPException(400, "view: 3d | ar")
+    if st["light"] not in ("studio", "neutral", "hard", "flat"):
+        raise HTTPException(400, "light: studio | neutral | hard | flat")
     db.put("state", {k: st[k] for k in KEYS if k in st})
     events.publish({"type": "state", "author": request.headers.get("x-studio-source", "user"), "origin": body.get("origin")})
     return st

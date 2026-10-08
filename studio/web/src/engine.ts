@@ -50,6 +50,7 @@ export class View3D {
   private needCompile = false
   private compiling = false
   private failed = false
+  private base: { env: Any; lights: [Any, number][] } | null = null
   onError: ((e: Error) => void) | null = null
   constructor(canvas: HTMLCanvasElement) {
     const pv = new core.preview.Preview(canvas, { autoRotate: false })
@@ -114,6 +115,37 @@ export class View3D {
     if (this.pv.mixer) this.pv.mixer.setTime(this.clock)
   }
   play(index: number) { this.pv.play(index) }
+  /** light presets of the 3D view (core/preview.js has a hemisphere, a key and a rim light + an environment) */
+  setLight(mode: string) {
+    const pv = this.pv
+    if (!this.base) {                                   // remember the preview's own setup once
+      this.base = { env: pv.scene.environment, lights: [] as [Any, number][] }
+      pv.scene.traverse((o: Any) => { if (o.isLight) this.base!.lights.push([o, o.intensity]) })
+    }
+    const k = { studio: [1, 1, 1, 1], neutral: [1.3, 0.7, 0.4, 0.8], hard: [0.15, 1.9, 0, 0.12], flat: [2.2, 0, 0, 0] }[mode] ?? [1, 1, 1, 1]
+    for (const [o, i0] of this.base.lights) {
+      const f = o.isHemisphereLight ? k[0] : o === pv.key ? k[1] : k[2]
+      o.intensity = i0 * f
+    }
+    pv.scene.environment = k[3] > 0 ? this.base.env : null
+    pv.scene.environmentIntensity = k[3]
+  }
+  /** textures off: the model's shape and the effects alone (light for weak devices, or to judge the effect) */
+  setTextures(on: boolean) {
+    this.pv.root?.traverse((o: Any) => {
+      if (!o.isMesh) return
+      for (const m of [].concat(o.material)) {
+        const mm = m as Any
+        if (!mm.userData.__maps) mm.userData.__maps = { map: mm.map, normalMap: mm.normalMap, roughnessMap: mm.roughnessMap, metalnessMap: mm.metalnessMap, color: mm.color?.clone() }
+        const s = mm.userData.__maps
+        mm.map = on ? s.map : null; mm.normalMap = on ? s.normalMap : null
+        mm.roughnessMap = on ? s.roughnessMap : null; mm.metalnessMap = on ? s.metalnessMap : null
+        if (mm.color && s.color) { if (on) mm.color.copy(s.color); else mm.color.set('#b9bec8') }
+        mm.needsUpdate = true
+      }
+    })
+    this.needCompile = true
+  }
   get animations(): { index: number; name: string }[] { return this.pv.playlist || [] }
   get currentAnimation(): number { return this.pv.currentIndex ?? -1 }
   async grab(): Promise<Blob> {

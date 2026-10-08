@@ -57,9 +57,11 @@ def get_state() -> dict:
 
 @server.tool()
 def set_state(model_id: str | None = None, view: str | None = None, animation: str | None = None,
-              speed: float | None = None, paused: bool | None = None) -> dict:
-    """Change what the studio shows (the user's screen follows): model, view 3d | ar, animation name, speed, pause."""
-    body = {k: v for k, v in (("model_id", model_id), ("view", view), ("animation", animation), ("speed", speed), ("paused", paused)) if v is not None}
+              speed: float | None = None, paused: bool | None = None, light: str | None = None, textures: bool | None = None) -> dict:
+    """Change what the studio shows (the user's screen follows): model, view 3d | ar, animation name, speed, pause,
+    light (3D: studio | neutral | hard — grazing, shows relief | flat), textures on / off."""
+    body = {k: v for k, v in (("model_id", model_id), ("view", view), ("animation", animation), ("speed", speed), ("paused", paused),
+                               ("light", light), ("textures", textures)) if v is not None}
     return call("PATCH", "/api/state", body)
 
 

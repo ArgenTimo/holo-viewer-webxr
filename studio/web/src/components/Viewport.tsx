@@ -82,6 +82,10 @@ export function Viewport() {
     }
   }, [st.view, loaded])                                                    // eslint-disable-line react-hooks/exhaustive-deps
 
+  // light and textures of the 3D view (state: the user, Claude or the platform)
+  useEffect(() => { if (loaded) view.v3?.setLight(st.light ?? 'studio') }, [st.light, loaded])
+  useEffect(() => { if (loaded) view.v3?.setTextures(st.textures !== false) }, [st.textures, loaded])
+
   // playback from the state (Claude / platform can set it)
   useEffect(() => { if (view.v3) { view.v3.speed = st.speed; view.v3.playing = !st.paused } }, [st.speed, st.paused])
   useEffect(() => {
@@ -125,6 +129,12 @@ export function Viewport() {
         <select value={anim} onChange={(e) => { const i = Number(e.target.value); view.v3?.play(i); setAnim(i); patchState({ animation: anims.find((a) => a.index === i)?.name ?? null }) }}>
           {anims.map((a) => <option key={a.index} value={a.index}>{a.name}</option>)}
         </select></label>}
+      {st.view === '3d' && <label className="vp-field">свет
+        <select value={st.light ?? 'studio'} onChange={(e) => patchState({ light: e.target.value as 'studio' })}>
+          <option value="studio">студия</option><option value="neutral">нейтральный</option><option value="hard">жёсткий (рельеф)</option><option value="flat">ровный</option>
+        </select></label>}
+      {st.view === '3d' && <label className="vp-field" title="без текстур: форма и эффекты — для слабых устройств"><input type="checkbox" checked={st.textures !== false}
+        onChange={(e) => patchState({ textures: e.target.checked })} /> текстуры</label>}
       <span className="spacer" />
       {st.view === '3d' && <span className="muted small">перетаскивание — вращать · колесо — ближе</span>}
       {st.view === 'ar' && <span className="muted small">перетаскивание — повернуть телефон · WASD — идти · Q/E — ниже/выше</span>}

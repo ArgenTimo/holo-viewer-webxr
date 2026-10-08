@@ -10,7 +10,8 @@ export interface Definition { trigger: 'always' | 'place'; duration_s: number; l
 export interface Doc { key: string; id?: string; name: string; icon: string; definition: Definition; version?: number; from?: string }
 export interface Preset { id: string; name: string; icon?: string; definition: Definition; version?: number; in_ui?: boolean; order?: number; revs?: number }
 export interface Check { errors: string[]; warnings: string[]; bytes?: number; params?: number }
-export interface StudioState { model_id: string | null; view: '3d' | 'ar'; animation: string | null; speed: number; paused: boolean }
+export type LightMode = 'studio' | 'neutral' | 'hard' | 'flat'
+export interface StudioState { model_id: string | null; view: '3d' | 'ar'; animation: string | null; speed: number; paused: boolean; light?: LightMode; textures?: boolean }
 export interface Model { id: string; name: string; rig_id: string | null; animations: number; thumbnail: string | null; height_m?: number }
 
 export async function api<T = unknown>(path: string, init?: RequestInit): Promise<T> {
@@ -41,7 +42,7 @@ interface S {
 export const useS = create<S>(() => ({
   client: null, connected: false, spec: null, presets: [], presetsErr: null, models: [], modelsErr: null,
   doc: null, dirty: false, rev: 0, check: null, lastAuthor: null, undo: [], redo: [],
-  st: { model_id: null, view: '3d', animation: null, speed: 1, paused: false }, solo: null, busy: {}, toast: null,
+  st: { model_id: null, view: '3d', animation: null, speed: 1, paused: false, light: 'studio', textures: true }, solo: null, busy: {}, toast: null,
 }))
 
 export const toast = (text: string, kind: 'ok' | 'err' | 'info' = 'info') => useS.setState({ toast: { text, kind, t: Date.now() } })
