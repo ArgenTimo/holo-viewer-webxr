@@ -332,7 +332,7 @@ export class ArcLayer {
 
   update(p, ctx) {
     this.material.color.set(p.color);
-    const count = Math.min(this.max, Math.round(p.count));
+    const count = Math.max(0, Math.min(this.max, Math.round(Number(p.count) || 0)));
     while (this.bolts.length < count) this.bolts.push({ ttl: 0, pts: null });
     this.bolts.length = count;
     let n = 0;
@@ -393,11 +393,24 @@ export class ArcLayer {
 
 // --- Свет от эффекта: точечный источник у модели ------------------------------------------
 
+// The effect's lights stay in the scene once created and are only dimmed when an effect goes off: in three.js a
+// change in the NUMBER of lights recompiles the shaders of every lit material of the model — switching to or from
+// an effect with a light (Электричество, Тление, Горение…) froze the view for a moment, on a real GPU for seconds.
+const LIGHT_POOL = new WeakMap(); // group -> [{ light, used }]
+
 export class LightLayer {
   constructor(group) {
     this.group = group;
-    this.light = new THREE.PointLight(0xffffff, 0, 3, 2);
-    group.add(this.light);
+    let pool = LIGHT_POOL.get(group);
+    if (!pool) LIGHT_POOL.set(group, (pool = []));
+    this.slot = pool.find((s) => !s.used);
+    if (!this.slot) {
+      this.slot = { light: new THREE.PointLight(0xffffff, 0, 3, 2), used: false };
+      group.add(this.slot.light);
+      pool.push(this.slot);
+    }
+    this.slot.used = true;
+    this.light = this.slot.light;
   }
 
   update(p, ctx) {
@@ -409,5 +422,8 @@ export class LightLayer {
 
   get alive() { return false; }
 
-  dispose() { this.group.remove(this.light); }
+  dispose() {
+    this.light.intensity = 0;
+    this.slot.used = false;
+  }
 }

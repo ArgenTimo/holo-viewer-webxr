@@ -101,6 +101,7 @@ export class FxEngine {
     if (opts.holo?.definitions) applyDefinitions(opts.holo.definitions);
 
     this.group = new THREE.Group();
+    new LightLayer(this.group).dispose();                // one effect light from the start, dimmed (see LightLayer)
     this.group.name = 'fx-world';
     this.scene.add(this.group);
 
@@ -373,16 +374,17 @@ ${vparts.join('\n')}`,
           obj = spec.kind === 'particles' ? new ParticleLayer(this.group) : spec.kind === 'arcs' ? new ArcLayer(this.group) : new LightLayer(this.group);
           this.objects.set(key, obj);
         }
-        obj.update(evalParams(layer, spec, t), { dt, sampler: this.sampler, bounds, front, pxScale: ctx.pxScale || 400, active: true });
+        obj.lastParams = evalParams(layer, spec, t);
+        obj.update(obj.lastParams, { dt, sampler: this.sampler, bounds, front, pxScale: ctx.pxScale || 400, active: true });
       });
     }
     // Выключенные эффекты: частицы догорают, потом объект убирается.
+    // An object fades out with ITS OWN last parameters: the layer now at the same place may be another one (the
+    // studio edits one effect, id «draft»: after «Электричество» the arcs' slot held a holo layer without `count`,
+    // ArcLayer.update threw every frame and the view froze for good — three.js stops its loop on an exception).
     for (const [key, obj] of [...this.objects]) {
       if (wantObjects.has(key)) continue;
-      const [id, i] = key.split(':');
-      const layer = this.preset(id)?.definition.layers[Number(i)];
-      const spec = layer && LAYERS[layer.type];
-      if (spec && obj.alive) obj.update(evalParams(layer, spec, 0), { dt, sampler: this.sampler, bounds, front: null, pxScale: ctx.pxScale || 400, active: false });
+      if (obj.alive && obj.lastParams) obj.update(obj.lastParams, { dt, sampler: this.sampler, bounds, front: null, pxScale: ctx.pxScale || 400, active: false });
       else { obj.dispose(); this.objects.delete(key); }
     }
 
