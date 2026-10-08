@@ -11,6 +11,11 @@ export interface Doc { key: string; id?: string; name: string; icon: string; def
 export interface Preset { id: string; name: string; icon?: string; definition: Definition; version?: number; in_ui?: boolean; order?: number; revs?: number }
 export interface Check { errors: string[]; warnings: string[]; bytes?: number; params?: number }
 export type LightMode = 'studio' | 'neutral' | 'hard' | 'flat'
+/** «?local=1»: a private sandbox tab (marketing-studio's recording, holo-marketing/docs/INTEGRATION.md): the state and the
+ *  effect draft live only in this tab — nothing is sent to the server, no events; ?model=&view=ar|3d&anim=&preset= */
+const Q = new URLSearchParams(location.search)
+export const LOCAL = Q.get('local') === '1'
+export const REC = Q.get('rec')
 export interface StudioState { model_id: string | null; view: '3d' | 'ar'; animation: string | null; speed: number; paused: boolean; light?: LightMode; textures?: boolean; bg?: string }
 export interface Model { id: string; name: string; rig_id: string | null; animations: number; thumbnail: string | null; height_m?: number }
 
@@ -70,6 +75,7 @@ export function edit(label: string, fn: (d: Doc) => void) {
 }
 
 function schedulePush() {
+  if (LOCAL) return                                         // sandbox: the server's draft is not touched
   if (pushTimer) clearTimeout(pushTimer)
   pushTimer = setTimeout(pushDraft, 350)
 }
@@ -131,6 +137,7 @@ export async function loadModels() {
 }
 export async function patchState(ch: Partial<StudioState>) {
   useS.setState((s) => ({ st: { ...s.st, ...ch } }))
+  if (LOCAL) return
   try { await send('PATCH', '/api/state', { ...ch, origin: String(useS.getState().client) }) } catch { /* offline: keep local */ }
 }
 
@@ -138,6 +145,7 @@ export type Handler = (e: { type: string; [k: string]: unknown }) => void
 export const handlers = new Set<Handler>()
 
 export function connect() {
+  if (LOCAL) { useS.setState({ connected: true }); return () => {} }      // sandbox: no events in, nothing out
   let ws: WebSocket | null = null, stop = false, retry = 500
   const open = () => {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
@@ -165,8 +173,13 @@ export function connect() {
 export async function boot() {
   const [spec, d, st] = await Promise.all([
     api<Spec>('/api/spec'), api<{ doc: Doc; dirty: boolean; rev: number; check: Check }>('/api/draft'), api<StudioState>('/api/state')])
-  useS.setState({ spec, doc: d.doc, dirty: d.dirty, rev: d.rev, check: d.check, st })
-  loadPresets(); loadModels()
+  const local = LOCAL ? { ...st, model_id: Q.get('model') ?? st.model_id, view: (Q.get('view') as StudioState['view']) ?? st.view,
+    animation: Q.get('anim') ?? st.animation, paused: false, speed: 1 } : st
+  useS.setState({ spec, doc: d.doc, dirty: d.dirty, rev: d.rev, check: d.check, st: local })
+  await loadPresets(); loadModels()
+  const pid = LOCAL ? Q.get('preset') : null
+  const p = pid ? useS.getState().presets.find((x) => x.id === pid) : null
+  if (p) useS.setState({ doc: { key: p.id, id: p.id, name: p.name, icon: p.icon ?? 'sparkles', definition: p.definition, version: p.version } })
 }
 
 export const plural = (n: number, one: string, few: string, many: string) => {

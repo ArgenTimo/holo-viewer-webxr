@@ -1,7 +1,8 @@
 // holo-effects-studio: library | view + timeline | inspector, Claude below. One effect open at a time; it lives on
 // the server (the working draft), so Claude and the platform edit the same one.
 import { useEffect, useState } from 'react'
-import { boot, connect, toast } from './store'
+import { boot, connect, REC, toast } from './store'
+import { installRec } from './rec'
 import { loadCore } from './engine'
 import { Inspector } from './components/Inspector'
 import { Library } from './components/Library'
@@ -17,7 +18,7 @@ export default function App() {
   const [claude, setClaude] = useState(() => localStorage.getItem('fx:claude') === '1')
   useEffect(() => {
     const stop = connect()
-    loadCore().then(boot).then(() => setReady(true)).catch((e) => { setErr((e as Error).message); toast((e as Error).message, 'err') })
+    loadCore().then(boot).then(() => { setReady(true); if (REC) installRec() }).catch((e) => { setErr((e as Error).message); toast((e as Error).message, 'err') })
     return stop
   }, [])
   useEffect(() => { try { localStorage.setItem('fx:claude', claude ? '1' : '0') } catch { /* private mode */ } }, [claude])
