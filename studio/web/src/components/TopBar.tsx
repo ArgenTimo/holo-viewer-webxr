@@ -1,7 +1,7 @@
 // Top bar: platform studio switcher, the open effect's status, undo / redo (Ctrl+Z / Ctrl+Shift+Z), save to holo-web
 // (Ctrl+S), more (copy, export / copy JSON), what runs in the background (rule: background work is always visible).
 import { useEffect, useState } from 'react'
-import { Bot, Copy, Download, Loader2, MoreHorizontal, Redo2, Save, Undo2 } from 'lucide-react'
+import { Bot, Clapperboard, Copy, Download, Loader2, MoreHorizontal, Redo2, Save, Undo2 } from 'lucide-react'
 import { clone, edit, openDoc, redo, send, toast, undo, useS } from '../store'
 import { StudioSwitch } from './StudioSwitch'
 import { Popover } from './ui'
@@ -19,6 +19,20 @@ export async function save() {
     toast(`сохранён в publishing-studio · v${r.version}`, 'ok')
   } catch (e) { toast((e as Error).message, 'err') }
   finally { useS.setState((x) => { const b = { ...x.busy }; delete b.save; return { busy: b } }) }
+}
+
+/** «🎬 AR-демо»: marketing-studio films the open model with the open effect in the demo app's AR UI (simulated room) —
+ *  through the platform (holo-hub /api/marketing/request); a saved effect is used as saved, else the server's draft */
+async function orderArDemo() {
+  const s = useS.getState()
+  const hub = 'http://127.0.0.1:8700'
+  try {
+    const r = await fetch(hub + '/api/marketing/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'ar_demo', mode: 'auto', fx_model_id: s.st.model_id, preset: s.doc?.id && !s.dirty ? s.doc.id : undefined }) })
+    const j = await r.json()
+    if (!r.ok) throw new Error(j.detail ?? r.status)
+    toast(`AR-демо заказано: ${j.title} — идёт в marketing-studio`, 'ok')
+  } catch (e) { toast('ролик: ' + (e as Error).message, 'err') }
 }
 
 export function TopBar({ claude, setClaude }: { claude: boolean; setClaude: (v: boolean) => void }) {
@@ -57,6 +71,8 @@ export function TopBar({ claude, setClaude }: { claude: boolean; setClaude: (v: 
     <span className="spacer" />
     {jobs.length > 0 && <div className="activity" title={jobs.map(([, v]) => v).join('\n')}><Loader2 size={14} className="spin" /> {jobs[0][1]}{jobs.length > 1 ? ` · ещё ${jobs.length - 1}` : ''}</div>}
     {!connected && <span className="chip warn" title="нет связи с сервером студии — переподключаюсь">нет связи</span>}
+    <button type="button" className="ico" disabled={!useS.getState().st.model_id} onClick={orderArDemo}
+            title="снять AR-демо этой модели с этим эффектом (marketing-studio): интерфейс приложения в виртуальной комнате; несохранённые правки — из черновика"><Clapperboard size={16} /></button>
     <button type="button" className={`ico ${claude ? 'on' : ''}`} onClick={() => setClaude(!claude)} title="сессии Claude студии"><Bot size={16} /></button>
     <Popover align="right" title="ещё" button={<MoreHorizontal size={16} />}>
       {(close) => <>
