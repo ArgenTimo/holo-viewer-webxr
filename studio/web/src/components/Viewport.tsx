@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Box, Smartphone, Video } from 'lucide-react'
 import { asPreset, core, loadModel, View3D, ViewAR, type Loaded } from '../engine'
 import { busy, handlers, patchState, toast, useS } from '../store'
+import { OwnerBadge } from './OwnerBadge'
 
 export const view: { v3: View3D | null; ar: ViewAR | null } = { v3: null, ar: null }
 /** backgrounds of the 3D view (state.bg) — the dark gradient as before, graphite, neutral grey, light, white */
@@ -131,6 +132,7 @@ export function Viewport() {
           {!models.length && <option value="">{modelsErr ? 'каталог недоступен' : 'загрузка…'}</option>}
           {models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.animations ? ` · ${m.animations} анимац.` : ''}</option>)}
         </select></label>
+      <OwnerBadge studio="fx" modelId={st.model_id} name={model?.name} />
       {st.view === '3d' && anims.length > 0 && <label className="vp-field"><Video size={13} />
         <select value={anim} onChange={(e) => { const i = Number(e.target.value); view.v3?.play(i); setAnim(i); patchState({ animation: anims.find((a) => a.index === i)?.name ?? null }) }}>
           {anims.map((a) => <option key={a.index} value={a.index}>{a.name}</option>)}

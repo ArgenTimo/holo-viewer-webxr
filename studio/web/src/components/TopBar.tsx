@@ -5,6 +5,7 @@ import { Bot, Clapperboard, Copy, Download, Loader2, MoreHorizontal, Redo2, Save
 import { clone, edit, openDoc, redo, send, toast, undo, useS } from '../store'
 import { StudioSwitch } from './StudioSwitch'
 import { Popover } from './ui'
+import { ClaudeActivity } from './ClaudeActivity'
 
 export async function save() {
   const s = useS.getState()
@@ -68,6 +69,7 @@ export function TopBar({ claude, setClaude }: { claude: boolean; setClaude: (v: 
       <button type="button" className="ico" disabled={!u.length} onClick={undo} title={u.length ? `отменить: ${u[u.length - 1].label} (Ctrl+Z)` : 'нечего отменять'}><Undo2 size={16} /></button>
       <button type="button" className="ico" disabled={!r.length} onClick={redo} title={r.length ? `вернуть: ${r[r.length - 1].label} (Ctrl+Shift+Z)` : 'нечего возвращать'}><Redo2 size={16} /></button>
     </div>
+    <ClaudeActivity studio="fx" compact />
     <span className="spacer" />
     {jobs.length > 0 && <div className="activity" title={jobs.map(([, v]) => v).join('\n')}><Loader2 size={14} className="spin" /> {jobs[0][1]}{jobs.length > 1 ? ` · ещё ${jobs.length - 1}` : ''}</div>}
     {!connected && <span className="chip warn" title="нет связи с сервером студии — переподключаюсь">нет связи</span>}
